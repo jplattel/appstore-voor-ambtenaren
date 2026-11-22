@@ -103,14 +103,23 @@ The three workflows have one job each, so nothing builds twice:
 | Workflow | Runs on | Does |
 | --- | --- | --- |
 | `ci.yml` | a pull request | builds, the check to pass before merging |
-| `deploy.yml` | a push to `main` | builds and copies `dist/` to the server |
+| `deploy.yml` | a push to `main` | refuses a commit that no merged pull request carries, then builds and copies `dist/` to the server |
 | `release.yml` | a tag `v*` | refuses the tag unless its commit is on `main`, then publishes `dist/store.zip` |
 
 `deploy.yml` and `release.yml` also check that they start from `main`. A manual run of the deploy on a work branch does nothing, and a tag on a work branch fails its check, so neither can put something live that did not come through `main`.
 
+### Main only receives merges
+
+`main` is the line that ships, and it should only grow through pull requests. What enforces that depends on the repository plan:
+
+- **On GitHub Pro, Team, or a public repository:** turn on branch protection for `main`. It blocks a direct push before it happens. `Enforce admins` keeps it true for you as well. Leave the approval count at `0` while you work alone, otherwise you cannot merge your own pull request.
+- **Now (private repository on the free plan):** protection is unavailable, so `deploy.yml` refuses to publish a commit that no merged pull request carries. A direct push to `main` still lands in the repository, but the deploy stops before rsync, so the live site does not change.
+
+Either way, `ci.yml` is what tells you a branch builds before you merge it. Until protection is on, that check is advice rather than a gate; the deploy still runs the same build, so a broken build never goes live.
+
 ### Protect main
 
-The workflows only guard what they run on. What stops a direct push to `main` is branch protection, which is a repository setting, not a file. Set it once:
+Once the repository has branch protection, set it with:
 
 ```bash
 gh api -X PUT repos/jplattel/appstore-voor-ambtenaren/branches/main/protection \
@@ -132,5 +141,5 @@ gh api -X PUT repos/jplattel/appstore-voor-ambtenaren/branches/main/protection \
 JSON
 ```
 
-Or tick the same boxes in Settings → Branches → `main`: require a pull request before merging, require the `Check pull request / build` status, require branches to be up to date, and block force pushes. `required_approving_review_count` is `0` so you can merge your own pull request; raise it when someone else works on the repository. Keeping `enforce_admins` on means the rule also applies to you, which is the point of it; turn it off if you ever need to push a fix straight to `main` in an emergency.
+Or tick the same boxes in Settings → Branches → `main`. `required_approving_review_count` is `0` so you can merge your own pull request; raise it when someone else works on the repository. If the API answers `Upgrade to GitHub Pro or make this repository public`, the plan does not include protection yet; the deploy check above is then the backstop.
 

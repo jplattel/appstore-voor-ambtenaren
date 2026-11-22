@@ -35,10 +35,30 @@ jobs:
     # but a manual run can name any branch; this refuses those.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+
+      # Branch protection is not available on a private repository without a
+      # paid plan, so the rule "main only receives merged pull requests" is
+      # enforced here instead: a commit that no pull request carries stops
+      # before anything is copied. A direct push to main therefore changes the
+      # repository but never the live site.
+      - name: Check the commit came from a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
+            --jq '[.[] | select(.merged_at != null)] | length')
+          if [ "$count" -eq 0 ]; then
+            echo "::error::Deze commit op main hoort bij geen enkele pull request. Werk op een branch en merge via een pull request; anders gaat er niets naar de server."
+            exit 1
+          fi
+          echo "De commit hoort bij een gemergde pull request."
 
       - uses: actions/setup-node@v5
         with:
