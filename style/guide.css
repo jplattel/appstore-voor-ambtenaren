@@ -32,9 +32,34 @@
   border-radius: 0.4rem;
 }
 
-.swatch.primary { background: var(--accent); }
+.swatch.accent { background: var(--accent); }
 .swatch.secondary { background: var(--secondary); }
 .swatch.info { background: var(--info); }
 .swatch.success { background: var(--success); }
 .swatch.warning { background: var(--warning); }
 .swatch.error { background: var(--error); }
+.swatch.ink { background: var(--ink); }
+.swatch.muted { background: var(--muted); }
+.swatch.paper { background: var(--paper); }
+.swatch.panel { background: var(--panel); }
+.swatch.line { background: var(--line); }
+
+.settings-demo {
+  max-width: 19rem;
+}
+
+.settings-demo button.settings-cog {
+  position: static;
+  margin-bottom: 0.75rem;
+}
+
+/* De ring die :focus-visible op elk onderdeel zet, hier vast aan zodat hij in
+   de galerij te zien is zonder met Tab te werken. */
+.focus-demo {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input.focus-demo {
+  width: auto;
+}

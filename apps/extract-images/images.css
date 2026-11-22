@@ -27,7 +27,8 @@
 .images .empty {
   display: grid;
   place-items: center;
-  color: var(--muted);
+  /* The tile stays white in both themes, so its text does too. */
+  color: #57534e;
   text-align: center;
 }
 

@@ -7,7 +7,7 @@ export function BackgroundHelp() {
         <p>De achtergrond wordt transparant. Het resultaat is een PNG. Er wordt niets verstuurd.</p>
         <ol>
           <li>Zet een PNG, JPEG, WebP of GIF neer, of kies een bestand.</li>
-          <li>Kies achtergrond verwijderen.</li>
+          <li>Kies Verwijder de achtergrond en sla op.</li>
           <li>Bewaar de PNG. Het raster laat de transparantie zien.</li>
         </ol>
       </section>

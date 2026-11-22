@@ -4,19 +4,37 @@ export function ZwartHelp() {
   return (
     <>
       <section class="panel">
-        <p>Namen, e-mailadressen, telefoonnummers, BSN’s en rekeningnummers worden op dit apparaat vervangen door zwarte balken. Er wordt niets verstuurd.</p>
+        <p>
+          Namen, e-mailadressen, telefoonnummers, BSN’s en rekeningnummers worden op dit apparaat vervangen door zwarte balken. Er wordt niets verstuurd.
+        </p>
         <ol>
-          <li>Plak de tekst en kies Zwart lakken.</li>
-          <li>Selecteer in het eerste vak een stuk dat je zelf wilt lakken, en kies Lak selectie.</li>
-          <li>Kopieer het resultaat of sla het op. De oorspronkelijke tekst zit daar niet meer in.</li>
+          <li>Plak tekst, of kies een PDF of Word-bestand (.docx). Dat is stap 1.</li>
+          <li>
+            Kies Automatisch persoonlijke gegevens zwart lakken. Selecteer in het vak een extra stuk en kies Lak
+            selectie, of druk op <kbd class="lak-key">x</kbd> terwijl het stuk geselecteerd is.
+          </li>
+          <li>
+            Controleer het resultaat bij stap 3 en kopieer het of sla het op. De gelakte tekst staat daar niet meer
+            in.
+          </li>
         </ol>
       </section>
       <section class="panel">
         <p>
-          <strong>Voorbeeld.</strong> Plak <code>Mail jan.jansen@example.com, BSN 123456782.</code> Een balk dekt het adres en het nummer.
+          <strong>Tekst.</strong> Plak <code>Mail jan.jansen@example.com, BSN 123456782.</code> Een balk dekt het adres en het nummer.
         </p>
         <ExampleButton />
-        <p>De eerste keer duurt het laden van het model even. Plaats, provincie en postcode blijven staan. De herkenning is een hulpmiddel: lees de tekst zelf nog na.</p>
+        <p>
+          <strong>Word.</strong> In <code>brief.docx</code> staat dezelfde zin. Opslaan vervangt die tekst in het Word-bestand door balken.
+        </p>
+        <ExampleButton id="docx">Klik hier voor een Word-voorbeeld</ExampleButton>
+        <p>
+          <strong>PDF.</strong> In <code>brief.pdf</code> staat dezelfde zin. Een pagina met een balk wordt een afbeelding, zodat die tekst niet meer te kopiëren is.
+        </p>
+        <ExampleButton id="pdf">Klik hier voor een PDF-voorbeeld</ExampleButton>
+        <p>
+          De eerste keer duurt het laden van het model even, en bij een lang document duurt het nalopen langer: het vak erboven zegt welk deel klaar is. Plaats, provincie en postcode blijven staan. Een scan of foto van een pagina wordt niet gelezen. De herkenning is een hulpmiddel: lees het resultaat zelf nog na.
+        </p>
       </section>
       <p class="warning">
         Gebaseerd op Rampart van National Design Studio, licentie CC BY 4.0. Het model draait als ONNX in deze pagina.

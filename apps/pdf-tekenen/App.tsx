@@ -1,4 +1,4 @@
-import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -355,106 +355,135 @@ export function App() {
     <div class="stack">
       <DropZone hint="Zet hier een PDF neer." label="Kies een PDF" accept="application/pdf,.pdf" onFiles={openList} />
       {bytes ? (
-        <section class="panel">
-          <p>
-            {fileName} · {pagePhrase(pageCount)}
-          </p>
-          <Choice label="Gereedschap">
-            <button type="button" class={tool === 'pen' ? undefined : 'secondary'} aria-pressed={tool === 'pen'} onClick={() => setTool('pen')}>
-              Pen
-            </button>
-            <button
-              type="button"
-              class={tool === 'marker' ? undefined : 'secondary'}
-              aria-pressed={tool === 'marker'}
-              onClick={() => setTool('marker')}
-            >
-              Markeerstift
-            </button>
-            <button
-              type="button"
-              class={tool === 'eraser' ? undefined : 'secondary'}
-              aria-pressed={tool === 'eraser'}
-              onClick={() => setTool('eraser')}
-            >
-              Gum
-            </button>
-          </Choice>
-          {tool === 'pen' ? (
-            <Choice label="Kleur">
-              {penColors.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  class={color === item.value ? undefined : 'secondary'}
-                  aria-pressed={color === item.value}
-                  onClick={() => setColor(item.value)}
-                >
-                  {item.name}
-                </button>
-              ))}
-            </Choice>
-          ) : null}
-          <Choice label={tool === 'eraser' ? 'Grootte' : 'Dikte'}>
-            {widthNames.map((name, index) => (
-              <button
-                key={name}
-                type="button"
-                class={widthIndex === index ? undefined : 'secondary'}
-                aria-pressed={widthIndex === index}
-                onClick={() => setWidthIndex(index)}
-              >
-                {name}
-              </button>
-            ))}
-          </Choice>
-          <p class="actions">
-            <button type="button" class="secondary" disabled={past.length === 0} onClick={undo}>
-              Ongedaan
-            </button>
-            <button type="button" class="secondary" disabled={future.length === 0} onClick={redo}>
-              Opnieuw
-            </button>
-            <button type="button" class="secondary" disabled={strokes.length === 0} onClick={clearAll}>
-              Alles wissen
-            </button>
-          </p>
-          <div class="stage" ref={stageRef}>
-            {shown ? null : <p>Pagina laden…</p>}
-            <canvas
-              ref={viewRef}
-              class={tool}
-              hidden={!shown}
-              aria-label="Pagina om op te tekenen"
-              onPointerDown={pointerDown}
-              onPointerMove={pointerMove}
-              onPointerUp={pointerUp}
-              onPointerCancel={pointerUp}
-              onContextMenu={(event) => event.preventDefault()}
-            />
+        <div class="sidebar-layout">
+          <div class="sidebar-main">
+            <section class="panel">
+              <p>
+                {fileName} · {pagePhrase(pageCount)}
+              </p>
+              <div class="stage" ref={stageRef}>
+                {shown ? null : <p>Pagina laden…</p>}
+                <canvas
+                  ref={viewRef}
+                  class={tool}
+                  hidden={!shown}
+                  aria-label="Pagina om op te tekenen"
+                  onPointerDown={pointerDown}
+                  onPointerMove={pointerMove}
+                  onPointerUp={pointerUp}
+                  onPointerCancel={pointerUp}
+                  onContextMenu={(event) => event.preventDefault()}
+                />
+              </div>
+            </section>
           </div>
-          <p class="pager">
-            <button type="button" class="secondary" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>
-              Vorige
-            </button>
-            <span>
-              Pagina {page + 1} van {pageCount}
-            </span>
-            <button
-              type="button"
-              class="secondary"
-              disabled={page >= pageCount - 1}
-              onClick={() => setPage((value) => value + 1)}
-            >
-              Volgende
-            </button>
-          </p>
-          <p class="actions">
-            <button type="button" disabled={busy || strokes.length === 0} onClick={() => void save()}>
-              {busy ? 'Bezig…' : 'Opslaan'}
-            </button>
-          </p>
-        </section>
+          <Sidebar title="Tekenen" description="Teken op de pagina en sla het resultaat op.">
+            <SidebarSection title="Gereedschap">
+              <Choice label="Gereedschap">
+                <button
+                  type="button"
+                  class={tool === 'pen' ? undefined : 'secondary'}
+                  aria-pressed={tool === 'pen'}
+                  onClick={() => setTool('pen')}
+                >
+                  Pen
+                </button>
+                <button
+                  type="button"
+                  class={tool === 'marker' ? undefined : 'secondary'}
+                  aria-pressed={tool === 'marker'}
+                  onClick={() => setTool('marker')}
+                >
+                  Markeerstift
+                </button>
+                <button
+                  type="button"
+                  class={tool === 'eraser' ? undefined : 'secondary'}
+                  aria-pressed={tool === 'eraser'}
+                  onClick={() => setTool('eraser')}
+                >
+                  Gum
+                </button>
+              </Choice>
+              {tool === 'pen' ? (
+                <Choice label="Kleur">
+                  {penColors.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      class={color === item.value ? undefined : 'secondary'}
+                      aria-pressed={color === item.value}
+                      onClick={() => setColor(item.value)}
+                    >
+                      {item.name}
+                    </button>
+                  ))}
+                </Choice>
+              ) : null}
+              <Choice label={tool === 'eraser' ? 'Grootte' : 'Dikte'}>
+                {widthNames.map((name, index) => (
+                  <button
+                    key={name}
+                    type="button"
+                    class={widthIndex === index ? undefined : 'secondary'}
+                    aria-pressed={widthIndex === index}
+                    onClick={() => setWidthIndex(index)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </Choice>
+            </SidebarSection>
+            <SidebarSection title="Pagina">
+              <p class="pager">
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={page === 0}
+                  onClick={() => setPage((value) => value - 1)}
+                >
+                  Vorige
+                </button>
+                <span>
+                  Pagina {page + 1} van {pageCount}
+                </span>
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={page >= pageCount - 1}
+                  onClick={() => setPage((value) => value + 1)}
+                >
+                  Volgende
+                </button>
+              </p>
+              <p class="meta">Je tekeningen staan per pagina. Blader om op een andere pagina te tekenen.</p>
+            </SidebarSection>
+            <SidebarSection title="Geschiedenis">
+              <p class="actions">
+                <button type="button" class="secondary" disabled={past.length === 0} onClick={undo}>
+                  Ongedaan
+                </button>
+                <button type="button" class="secondary" disabled={future.length === 0} onClick={redo}>
+                  Opnieuw
+                </button>
+                <button type="button" class="secondary" disabled={strokes.length === 0} onClick={clearAll}>
+                  Alles wissen
+                </button>
+              </p>
+              <p class="meta">
+                Met Ctrl+Z (of ⌘Z) maak je ongedaan, met Ctrl+Y of Ctrl+Shift+Z opnieuw.
+              </p>
+            </SidebarSection>
+            <SidebarSection title="Opslaan">
+              <p class="actions">
+                <button type="button" disabled={busy || strokes.length === 0} onClick={() => void save()}>
+                  {busy ? 'Bezig…' : 'Opslaan'}
+                </button>
+              </p>
+              <p class="meta">Wordt opgeslagen als {pdfName(fileName)}.</p>
+            </SidebarSection>
+          </Sidebar>
+        </div>
       ) : null}
       <Status notice={notice} />
     </div>

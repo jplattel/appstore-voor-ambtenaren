@@ -155,6 +155,8 @@ export function App() {
 
   const visible = table ? table.rows.slice(0, visibleCap) : []
   const allPicked = table !== null && table.rows.length > 0 && picked.length === table.rows.length
+  const columnCount = included.filter(Boolean).length
+  const canExport = table !== null && picked.length > 0 && columnCount > 0
 
   return (
     <div class="stack">
@@ -231,11 +233,20 @@ export function App() {
               buiten beeld.
             </p>
           ) : null}
+          <p class="selection-tally" aria-live="polite">
+            <strong>{picked.length} van {table.rows.length} rijen</strong> en{' '}
+            <strong>{columnCount} van {table.header.length} kolommen</strong> gekozen.
+          </p>
+          {canExport ? null : (
+            <p class="meta">
+              Kies minstens één rij en één kolom. Tot die tijd staan kopiëren en opslaan uit.
+            </p>
+          )}
           <p class="actions">
-            <button type="button" onClick={() => void copySelection()}>
+            <button type="button" disabled={!canExport} onClick={() => void copySelection()}>
               Kopieer selectie
             </button>
-            <button type="button" class="secondary" disabled={busy} onClick={() => void saveXlsx()}>
+            <button type="button" class="secondary" disabled={!canExport || busy} onClick={() => void saveXlsx()}>
               {busy ? 'Bezig…' : 'Opslaan als xlsx'}
             </button>
           </p>

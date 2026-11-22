@@ -4,24 +4,35 @@ export function EditHelp() {
   return (
     <>
       <section class="panel">
-        <p>De afbeelding blijft op dit apparaat. Draaien, spiegelen, formaat en kleur worden in de browser uitgerekend.</p>
+        <p>De afbeelding blijft op dit apparaat. Draaien, afdekken, formaat en kleur worden in de browser uitgerekend.</p>
+        <p>
+          Alle bediening staat in de zijbalk naast de foto, in groepjes: Afdekken, Tekenen, Draaien en spiegelen, Formaat,
+          Kleur en Opslaan als. De foto blijft in beeld terwijl je in de zijbalk schuift. Op een smal scherm, zoals een
+          telefoon, zakt de zijbalk onder de foto.
+        </p>
         <ol>
           <li>Zet een PNG, JPEG, WebP of GIF neer.</li>
-          <li>Draai of spiegel de afbeelding, recht zo nodig een beetje, en kies de nieuwe afmeting.</li>
-          <li>Schuif helderheid, contrast en verzadiging. Zwart-wit kan ook.</li>
-          <li>Sla op als PNG, JPEG of WebP. Bij JPEG en WebP stel je de kwaliteit in.</li>
+          <li>Kies bij Afdekken Vervagen of Zwart en sleep een vlak over het deel dat weg moet.</li>
+          <li>Of kies bij Tekenen een rechthoek, cirkel, pijl of tekstvak. Kies eerst een kleur.</li>
+          <li>
+            Draai of spiegel de afbeelding bij Draaien en spiegelen, recht zo nodig een beetje, en kies bij Formaat de
+            nieuwe afmeting.
+          </li>
+          <li>Schuif bij Kleur helderheid, contrast en verzadiging, of kies Zwart-wit.</li>
+          <li>Kies bij Opslaan als PNG, JPEG of WebP. Bij JPEG en WebP stel je de kwaliteit in.</li>
         </ol>
       </section>
       <section class="panel">
         <p>
-          <strong>Voorbeeld.</strong> <code>foto.jpg</code> van 960 × 640 krijgt contrast 140% en breedte 480. Het bestand
-          wordt <code>foto-bewerkt.jpg</code>.
+          <strong>Voorbeeld.</strong> <code>foto.jpg</code> van 960 × 640 krijgt contrast 140%, breedte 480, een vervaagd
+          vlak over het woord FOTO en een pijl naar de zon. Het bestand wordt <code>foto-bewerkt.jpg</code>.
         </p>
         <ExampleButton />
       </section>
       <p class="warning">
-        Een GIF wordt een stilstaand beeld van het eerste frame. Rechtzetten snijdt de hoeken bij zodat de foto het kader
-        vult. Breedte en hoogte mogen hoogstens 8000 pixels zijn.
+        Een GIF wordt een stilstaand beeld van het eerste frame. Een vervaagd of zwart vlak vervangt die pixels in het
+        opgeslagen bestand. Rechtzetten snijdt de hoeken bij zodat de foto het kader vult. Breedte en hoogte mogen
+        hoogstens 8000 pixels zijn.
       </p>
     </>
   )

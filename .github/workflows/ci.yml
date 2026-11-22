@@ -1,0 +1,43 @@
+# The check that every pull request must pass before it can merge into main.
+#
+# Work happens on a branch. A branch reaches main only through a pull request
+# that has this check green, so main always holds a build that passed. The
+# deploy and the release both start from main, which is why this check matters:
+# nothing reaches the live site that did not build here first.
+#
+# `npm run build` fails when a page still points at an external file, when a
+# SHA-256 does not match, or when an app.json is wrong. It is the same command
+# the deploy runs, so green here means the deploy will not trip over the build.
+
+name: Check pull request
+
+on:
+  pull_request:
+    branches: [main]
+
+# A new push to the same branch cancels the older run: only the newest commit
+# needs a verdict.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096

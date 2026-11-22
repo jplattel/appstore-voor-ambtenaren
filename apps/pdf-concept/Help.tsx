@@ -5,11 +5,20 @@ export function ConceptHelp() {
     <>
       <section class="panel">
         <p>Het watermerk komt over de tekst heen. De tekst blijft leesbaar.</p>
+        <p>
+          De pagina staat links in het werkvlak en blijft daar staan terwijl je aanpast. Alle bediening staat in de
+          zijbalk ernaast, in groepjes: Tekst, Opmaak, Pagina en Opslaan. Het voorbeeld werkt direct mee met elke
+          wijziging. Op een smal scherm, zoals een telefoon, zakt de zijbalk onder de pagina.
+        </p>
         <ol>
           <li>Zet een PDF neer.</li>
-          <li>Kies de tekst, de kleur en hoe sterk het watermerk is.</li>
-          <li>Bekijk de pagina's. Het voorbeeld is wat er opgeslagen wordt.</li>
-          <li>Sla de PDF op. Kies of elke pagina een watermerk krijgt, of alleen de pagina die je ziet.</li>
+          <li>Kies bij Tekst de tekst of een van de voorbeelden.</li>
+          <li>Kies bij Opmaak de kleur en hoe sterk het watermerk is.</li>
+          <li>
+            Bekijk de pagina's in het werkvlak. Met Vorige en Volgende bij Pagina blader je, en je kiest of elke pagina
+            een watermerk krijgt of alleen de pagina die je ziet. Het voorbeeld is wat er opgeslagen wordt.
+          </li>
+          <li>Sla de PDF op bij Opslaan.</li>
         </ol>
       </section>
       <section class="panel">

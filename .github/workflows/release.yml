@@ -1,26 +1,45 @@
-# Pushes to main and pull requests build dist/.
-# Pushing a tag such as v1.0.0 also publishes dist/store.zip as a GitHub Release.
+# A tag such as v1.0.0 publishes dist/store.zip as a GitHub Release, but only
+# when that tag points at a commit that is on main.
+#
+# A tag is not tied to a branch in git: anyone can tag a commit on a work
+# branch. The check below refuses such a tag, so a release always describes what
+# main holds. Tag from main, after the pull request has merged:
+#
+#   git switch main && git pull
+#   git tag v1.0.0
+#   git push origin v1.0.0
 
-name: Build and release
+name: Release
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-  pull_request:
-  workflow_dispatch:
 
 concurrency:
-  group: build-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
+      # The full history, so the check can look for main among the ancestors of
+      # the tagged commit.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag is on main
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "Tag ${GITHUB_REF_NAME} staat op main."
+          else
+            echo "::error::Tag ${GITHUB_REF_NAME} staat niet op main. Releases komen alleen van main. Tag een commit die op main staat."
+            exit 1
+          fi
 
       - uses: actions/setup-node@v4
         with:
@@ -35,28 +54,17 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist
-          path: dist/
-          if-no-files-found: error
-
-  release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist
-
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/store.zip \
-            --title "${GITHUB_REF_NAME}" \
-            --generate-notes
+          # Running the same tag twice is harmless: the existing release gets
+          # the new zip, so a failed build can be retried.
+          if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" dist/store.zip --clobber
+            gh release edit "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}"
+          else
+            gh release create "${GITHUB_REF_NAME}" dist/store.zip \
+              --title "${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi

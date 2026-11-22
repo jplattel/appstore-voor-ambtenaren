@@ -1,4 +1,4 @@
-import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
 import { samplePdf } from '@shared/samplePdf'
 import type { ComponentChildren } from 'preact'
@@ -129,106 +129,126 @@ export function App() {
     <div class="stack">
       <DropZone hint="Zet hier een PDF neer." label="Kies een PDF" accept="application/pdf,.pdf" onFiles={openList} />
       {bytes ? (
-        <section class="panel">
-          <p>
-            {fileName} · {pagePhrase(pageCount)}
-          </p>
-          <label class="field">
-            Tekst op de pagina
-            <input
-              value={text}
-              maxLength={40}
-              placeholder="CONCEPT"
-              onInput={(event) => setText(event.currentTarget.value)}
-            />
-          </label>
-          <p class="actions">
-            {presets.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                class={text === preset ? undefined : 'secondary'}
-                aria-pressed={text === preset}
-                onClick={() => setText(preset)}
-              >
-                {preset}
-              </button>
-            ))}
-          </p>
-          <Choice label="Kleur">
-            {colors.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                class={color === item.id ? undefined : 'secondary'}
-                aria-pressed={color === item.id}
-                onClick={() => setColor(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </Choice>
-          <Choice label="Sterkte">
-            {strengths.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                class={strength === item.id ? undefined : 'secondary'}
-                aria-pressed={strength === item.id}
-                onClick={() => setStrength(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </Choice>
-          <Choice label="Welke pagina's">
-            <button
-              type="button"
-              class={scope === 'all' ? undefined : 'secondary'}
-              aria-pressed={scope === 'all'}
-              onClick={() => setScope('all')}
-            >
-              Alle pagina's
-            </button>
-            <button
-              type="button"
-              class={scope === 'page' ? undefined : 'secondary'}
-              aria-pressed={scope === 'page'}
-              onClick={() => setScope('page')}
-            >
-              Alleen deze pagina
-            </button>
-          </Choice>
-          <p class="pager">
-            <button type="button" class="secondary" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>
-              Vorige
-            </button>
-            <span>
-              Pagina {page + 1} van {pageCount}
-            </span>
-            <button
-              type="button"
-              class="secondary"
-              disabled={page >= pageCount - 1}
-              onClick={() => setPage((value) => value + 1)}
-            >
-              Volgende
-            </button>
-          </p>
-          <div class="stage">
-            {image ? (
-              <img src={image} alt={`Voorbeeld van pagina ${page + 1}`} />
-            ) : (
-              <p>{previewing ? 'Voorbeeld maken…' : 'Geen voorbeeld.'}</p>
-            )}
+        <div class="sidebar-layout">
+          <div class="sidebar-main">
+            <section class="panel">
+              <p>
+                {fileName} · {pagePhrase(pageCount)}
+              </p>
+              <div class="stage">
+                {image ? (
+                  <img src={image} alt={`Voorbeeld van pagina ${page + 1}`} />
+                ) : (
+                  <p>{previewing ? 'Voorbeeld maken…' : 'Geen voorbeeld.'}</p>
+                )}
+              </div>
+              <p class="meta">{previewing ? 'Voorbeeld bijwerken…' : 'Het voorbeeld is wat er opgeslagen wordt.'}</p>
+            </section>
           </div>
-          <p class="meta">{previewing ? 'Voorbeeld bijwerken…' : 'Het voorbeeld is wat er opgeslagen wordt.'}</p>
-          <p class="actions">
-            <button type="button" disabled={busy || watermarkLabel(text) === ''} onClick={() => void save()}>
-              {busy ? 'Bezig…' : 'Opslaan'}
-            </button>
-          </p>
-        </section>
+          <Sidebar title="Bewerken" description="Pas de tekst, het watermerk en de pagina aan.">
+            <SidebarSection title="Tekst">
+              <label class="field">
+                Tekst op de pagina
+                <input
+                  value={text}
+                  maxLength={40}
+                  placeholder="CONCEPT"
+                  onInput={(event) => setText(event.currentTarget.value)}
+                />
+              </label>
+              <p class="actions">
+                {presets.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    class={text === preset ? undefined : 'secondary'}
+                    aria-pressed={text === preset}
+                    onClick={() => setText(preset)}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </p>
+            </SidebarSection>
+            <SidebarSection title="Opmaak">
+              <Choice label="Kleur">
+                {colors.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    class={color === item.id ? undefined : 'secondary'}
+                    aria-pressed={color === item.id}
+                    onClick={() => setColor(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </Choice>
+              <Choice label="Sterkte">
+                {strengths.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    class={strength === item.id ? undefined : 'secondary'}
+                    aria-pressed={strength === item.id}
+                    onClick={() => setStrength(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </Choice>
+            </SidebarSection>
+            <SidebarSection title="Pagina">
+              <Choice label="Welke pagina's">
+                <button
+                  type="button"
+                  class={scope === 'all' ? undefined : 'secondary'}
+                  aria-pressed={scope === 'all'}
+                  onClick={() => setScope('all')}
+                >
+                  Alle pagina's
+                </button>
+                <button
+                  type="button"
+                  class={scope === 'page' ? undefined : 'secondary'}
+                  aria-pressed={scope === 'page'}
+                  onClick={() => setScope('page')}
+                >
+                  Alleen deze pagina
+                </button>
+              </Choice>
+              <p class="pager">
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={page === 0}
+                  onClick={() => setPage((value) => value - 1)}
+                >
+                  Vorige
+                </button>
+                <span>
+                  Pagina {page + 1} van {pageCount}
+                </span>
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={page >= pageCount - 1}
+                  onClick={() => setPage((value) => value + 1)}
+                >
+                  Volgende
+                </button>
+              </p>
+            </SidebarSection>
+            <SidebarSection title="Opslaan">
+              <p class="actions">
+                <button type="button" disabled={busy || watermarkLabel(text) === ''} onClick={() => void save()}>
+                  {busy ? 'Bezig…' : 'Opslaan'}
+                </button>
+              </p>
+              <p class="meta">Wordt opgeslagen als {pdfName(fileName, '-concept')}.</p>
+            </SidebarSection>
+          </Sidebar>
+        </div>
       ) : null}
       <Status notice={notice} />
     </div>

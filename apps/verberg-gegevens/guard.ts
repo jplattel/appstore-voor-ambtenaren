@@ -38,8 +38,11 @@ export async function protect(text: string) {
   return table.scrub(text, await detect(text))
 }
 
-export async function findSensitive(text: string): Promise<Span[]> {
-  return applyPolicy(await detect(text), KEEP_LABELS).sort((a, b) => a.start - b.start)
+/** Hoeveel van de tekst het model al heeft nagelopen, in delen van een langer document. */
+export type ScanProgress = (done: number, total: number) => void
+
+export async function findSensitive(text: string, onProgress?: ScanProgress): Promise<Span[]> {
+  return applyPolicy(await detect(text, onProgress), KEEP_LABELS).sort((a, b) => a.start - b.start)
 }
 
 export function reveal(text: string) {
@@ -50,12 +53,12 @@ export function reveal(text: string) {
   return { text: next, restored: next !== text, pending }
 }
 
-async function detect(raw: string): Promise<Span[]> {
+async function detect(raw: string, onProgress?: ScanProgress): Promise<Span[]> {
   const heuristic = detectHeuristics(raw)
   const dutch = detectDutch(raw)
   const masked = premask(raw, heuristic)
   const classifier = await readyClassifier()
-  const found = await detectNer(masked.masked, classifier)
+  const found = await detectNer(masked.masked, classifier, undefined, onProgress)
   const contextual: Span[] = []
   for (const span of found) {
     const projected = projectMaskedSpan(span, raw, masked)
@@ -70,4 +73,10 @@ function readyClassifier() {
     throw error
   })
   return classifierPromise
+}
+
+// Zet het model vast klaar, zodat de eerste klik niet hoeft te wachten. De bytes
+// zitten al in dit bestand.
+export function preload() {
+  return readyClassifier().then(() => undefined)
 }

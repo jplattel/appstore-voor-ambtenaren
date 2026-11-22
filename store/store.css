@@ -3,17 +3,23 @@
   gap: 0.25rem;
   margin: 1.5rem 0 0;
   border-bottom: 1px solid var(--line);
+  /* Op een telefoon passen de vijf tabs niet naast elkaar. Ze schuiven dan
+     opzij in plaats van de hele pagina breder te maken. */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
 }
 
 .tabs button {
-  margin: 0 0 -1px;
+  flex: 0 0 auto;
+  margin: 0;
   padding: 0.45rem 0.9rem;
   border: 1px solid transparent;
-  border-bottom: 0;
   border-radius: 0.5rem 0.5rem 0 0;
   color: var(--muted);
   background: transparent;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .tabs button:hover {
@@ -23,6 +29,9 @@
 
 .tabs button[aria-selected='true'] {
   border-color: var(--line);
+  /* De onderrand in de kleur van het paneel dekt de lijn van de tabbalk af,
+     zodat de gekozen tab open lijkt. */
+  border-bottom-color: var(--panel);
   color: var(--ink);
   background: var(--panel);
 }
@@ -48,6 +57,16 @@
 
 .page-header .download-open {
   margin: 0;
+  align-items: center;
+}
+
+/* Op een smal scherm past de schakelaar niet naast de titel. */
+@media (max-width: 40rem) {
+  .page-header:has(.download-open) {
+    grid-template-columns: 1fr;
+    row-gap: 0.6rem;
+    justify-items: start;
+  }
 }
 
 .modal {
@@ -185,6 +204,40 @@ fieldset.pick {
 .search {
   flex: 1 1 16rem;
   margin: 0;
+}
+
+/* De lege zoekopdracht: geen dood einde, maar een uitnodiging. Gecentreerd en
+   met de verwijzingen als lopende tekst, zodat het een terzijde blijft en geen
+   tweede werkbalk wordt. */
+.empty-search {
+  margin-top: 2rem;
+  text-align: center;
+}
+
+.empty-search p {
+  margin: 0;
+}
+
+.empty-search p + p {
+  margin-top: 0.35rem;
+}
+
+/* Een link die een knop is: hij ziet eruit als een verwijzing in de zin, maar
+   hij hoeft geen adres te hebben. */
+.empty-search .link-button {
+  display: inline;
+  padding: 0;
+  color: var(--accent);
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.empty-search .link-button:hover {
+  color: var(--accent-hover);
+  background: transparent;
 }
 
 .tag-picker {
@@ -329,6 +382,21 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   margin: 0;
 }
 
+.tag-menu label[data-art] {
+  color: var(--art);
+}
+
+.tag-menu label[data-art] input {
+  accent-color: var(--art);
+}
+
+.tag-swatch {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--art);
+}
+
 .tag-empty {
   margin: 0.45rem 0 0;
   color: var(--muted);
@@ -359,23 +427,205 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   background: var(--accent-hover);
 }
 
-.card-bottom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: 0.85rem;
+[data-art='document'] {
+  --art: #154273;
+  --art-hover: #0f3156;
 }
 
-.card-bottom .actions,
-.card-tags {
+[data-art='image'] {
+  --art: #0c5c52;
+  --art-hover: #09443d;
+}
+
+[data-art='pdf'] {
+  --art: #8b3328;
+  --art-hover: #6e271e;
+}
+
+[data-art='files'] {
+  --art: #7a4e0c;
+  --art-hover: #5e3b09;
+}
+
+[data-art='default'] {
+  --art: #5a4570;
+  --art-hover: #46385a;
+}
+
+.tag[data-art] {
+  border-color: color-mix(in srgb, var(--art) 38%, var(--line));
+  color: var(--art);
+  background: color-mix(in srgb, var(--art) 12%, var(--paper));
+}
+
+.tag[data-art]:hover {
+  border-color: var(--art);
+  background: color-mix(in srgb, var(--art) 18%, var(--paper));
+}
+
+.tag[data-art][aria-pressed='true'] {
+  border-color: var(--art);
+  color: #fff;
+  background: var(--art);
+}
+
+.tag[data-art][aria-pressed='true']:hover {
+  background: var(--art-hover);
+}
+
+/* De kaart sluit af met een voetband: links de knoppen, rechts een kolom met
+   daarin de tags en daaronder de versie. De negatieve marges laten de band van
+   rand tot rand lopen; de afronding van de kaart knipt de hoeken bij, net als
+   bij de tekening bovenaan. De band wikkelt pas als de kolom naast de knoppen
+   echt geen ruimte meer heeft; dan zakt hij in zijn geheel onder de knoppen. */
+.card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin: auto -1rem -1rem;
+  padding: 0.7rem 1rem;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 0.9rem;
+}
+
+.card-footer .actions {
   margin: 0;
 }
 
+/* De rechterkolom stapelt de tags boven de versie. `min-width: 0` laat hem
+   krimpen, zodat een lange tag op een smal scherm binnen de kaart blijft.
+   De basis van 12rem is de grens waarop de band omslaat. */
+.card-footer-info {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+  min-width: 0;
+  text-align: right;
+}
+
+/* De versie en de grootte staan als voetnoot onder de tags: een klein corps in
+   de rustige kleur, rechts uitgelijnd. De regel breekt niet af. Tien pixels is
+   klein maar bewust: het is bijschrift bij de kaart, geen inhoud. */
+.card-meta {
+  max-width: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.625rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* De tags staan op een eigen regel boven de versie, rechts uitgelijnd met de
+   versieregel. Ze houden hun eigen corps; alleen de plaats is veranderd. */
+.card-footer .card-tags {
+  max-width: 100%;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+/* De titel is een echte link naar dezelfde plek als de knop Openen, zodat
+   cmd- of ctrl-klik en het contextmenu van de browser gewoon werken. De link
+   omvat alleen de tekst van de titel. Als kop blijft hij in de inktkleur staan;
+   bij hover en toetsenbordfocus krijgt hij de accentkleur en een streep, net
+   als de andere links op de pagina. De ring komt van de gedeelde
+   `:focus-visible` in src/base.css. */
+.app-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.app-title-link:hover,
+.app-title-link:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+/* De twee acties zitten in één groep: ze delen de rand, de tussenrand valt weg
+   en alleen de buitenste hoeken zijn afgerond, zodat ze als één bediening
+   lezen. Beide helften hebben dezelfde rustige stijl: twee gevulde blokken
+   naast elkaar maken van de kleine symbolen twee zware vlakken (--accent wordt
+   in het donkere thema juist licht), terwijl de groep zo past bij de tags en
+   de weergaveschakelaar. Geen `overflow: hidden`, want dan zou de focusring
+   van een knop wegvallen. */
 .app-actions {
   flex-wrap: nowrap;
   align-items: center;
+  gap: 0;
+}
+
+.app-actions .button,
+.app-actions .button.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--ink);
+  background: var(--panel);
+}
+
+.app-actions .button:hover,
+.app-actions .button.secondary:hover {
+  border-color: var(--secondary);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.app-actions .button:first-child {
+  border-top-left-radius: 0.5rem;
+  border-bottom-left-radius: 0.5rem;
+}
+
+.app-actions .button:last-child {
+  border-top-right-radius: 0.5rem;
+  border-bottom-right-radius: 0.5rem;
+}
+
+/* Eén rand tussen de twee helften, geen dubbele lijn en geen kier. */
+.app-actions .button + .button {
+  border-left: 0;
+}
+
+/* De ring van het toetsenbord moet boven de buurknop blijven liggen, anders
+   dekt die de helft van de ring af. */
+.app-actions .button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.app-action-icon {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* In de kaartvoettekst zijn het vierkante knoppen met alleen het symbool; het
+   woord zit in `aria-label` en `title`. Ruim boven de 2.25rem van een duim.
+   Ze staan daar naast elkaar, net als in de lijst op een breed scherm, zodat
+   de groep overal dezelfde vorm heeft: een rij van twee. */
+.app-actions--compact {
+  flex: none;
+}
+
+.app-actions--compact .button {
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0;
 }
 
 .card-tags {
@@ -408,6 +658,7 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
 .app-list {
   margin: 0;
   padding: 0;
+  overflow: hidden;
   list-style: none;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
@@ -416,10 +667,10 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
 
 .app-list li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.75rem 1.25rem;
-  align-items: center;
-  padding: 0.85rem 1rem;
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+  gap: 0 1rem;
+  align-items: stretch;
+  padding: 0 1rem 0 0;
   border-top: 1px solid var(--line);
 }
 
@@ -429,6 +680,12 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
 
 .app-list h2 {
   font-size: 1.05rem;
+}
+
+.app-list .list-main,
+.app-list .app-actions {
+  align-self: center;
+  padding: 0.85rem 0;
 }
 
 .app-list .list-main > p {
@@ -453,17 +710,123 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   margin: 0;
 }
 
+/* In de lijst staan de twee acties onder elkaar in plaats van ernaast: de
+   rij is daar hoog genoeg en de groep wordt zo een smalle kolom van twee
+   knoppen, die niet met de titel en de tags om de breedte hoeft te vechten.
+   Gestapeld draait de groep een kwartslag: alleen de bovenste en de onderste
+   hoeken zijn afgerond, en de gedeelde rand loopt horizontaal tussen de twee
+   knoppen in plaats van verticaal. */
+.app-list .app-actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.app-list .app-actions .button:first-child {
+  border-top-left-radius: 0.5rem;
+  border-top-right-radius: 0.5rem;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.app-list .app-actions .button:last-child {
+  border-bottom-left-radius: 0.5rem;
+  border-bottom-right-radius: 0.5rem;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.app-list .app-actions .button + .button {
+  border-top: 0;
+  border-left: 1px solid var(--line);
+}
+
 @media (max-width: 40rem) {
   .app-list li {
-    grid-template-columns: 1fr;
+    grid-template-columns: 130px minmax(0, 1fr);
+  }
+
+  .app-list .card-art {
+    grid-row: 1 / span 2;
+  }
+
+  .app-list .app-actions {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  /* Op een smalle lijst past het woord niet naast het symbool; daar worden het
+     dezelfde vierkante knoppen als in de kaart. Het label voor de schermlezer
+     blijft in `aria-label` staan, dus er gaat niets verloren. */
+  .app-list .app-actions .button {
+    width: 2.35rem;
+    height: 2.35rem;
+    padding: 0;
+  }
+
+  .app-list .app-actions .button span {
+    display: none;
   }
 }
 
 .card {
+  display: flex;
+  flex-direction: column;
   padding: 1rem;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
   background: var(--panel);
+}
+
+.card-art {
+  display: block;
+  color: var(--ink);
+  background: var(--paper);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* De tekening staat boven aan de kaart, als een brede band. De negatieve
+   marges laten hem van rand tot rand lopen; de afronding van de kaart knipt
+   de hoeken bij, want de kaart verbergt wat buiten haar valt. */
+.card > .card-art {
+  width: calc(100% + 2rem);
+  height: auto;
+  flex: none;
+  margin: -1rem -1rem 1rem;
+}
+
+.app-list .card-art {
+  width: 130px;
+  height: 100%;
+  margin: 0;
+  align-self: stretch;
+}
+
+.card-art[data-art] {
+  color: var(--art);
+  background: color-mix(in srgb, var(--art) 12%, var(--paper));
+}
+
+/* Titel en omschrijving vullen de ruimte boven de voetband, zodat de band in
+   een rij kaarten op dezelfde hoogte staat ook als de tekst verschilt. */
+.card-body {
+  display: grid;
+  flex: 1;
+  gap: 0.35rem;
+  align-content: start;
+}
+
+.card-body h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.card-body > p {
+  margin: 0;
 }
 
 .card-top {
@@ -475,18 +838,59 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
 }
 
 .card-top h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
   margin: 0;
   font-size: 1.15rem;
 }
 
+/* De versie in de lijst is dezelfde voetnoot als onder de kaart: geen pil met
+   een rand, maar een rustige regel. Achter de titel staat de versie, rechts in
+   de rij de grootte. Zo leest de rij niet als een badge en blijft de titel het
+   enige dat opvalt. */
 .version {
   flex: none;
   margin: 0;
-  padding: 0.05rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.625rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* De vingerafdrukken zitten achter een dichte klep: zichtbaar voor wie ze
+   zoekt, uit de weg voor iedereen die er niets mee doet. */
+.digests-more {
+  margin-top: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--paper);
+}
+
+.digests-more summary {
+  padding: 0.6rem 0.85rem;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.digests-more summary:hover {
+  color: var(--accent-hover);
+}
+
+.digests-more[open] summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.digests-more > p {
+  margin: 0.75rem 0.85rem;
+}
+
+.digests-more > .digests {
+  margin: 0;
+  padding: 0.75rem 0.85rem;
 }
 
 .digests {
@@ -503,4 +907,47 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
 
 .digests li:first-child {
   margin-top: 0;
+}
+
+/* The art colours are inks on a light page. On a dark page they lighten, so a
+   filled tag takes dark text instead of white. */
+:root[data-theme='dark'] [data-art='document'] {
+  --art: #93bfe6;
+  --art-hover: #aed2ef;
+}
+
+:root[data-theme='dark'] [data-art='image'] {
+  --art: #6fc3b3;
+  --art-hover: #8bd5c7;
+}
+
+:root[data-theme='dark'] [data-art='pdf'] {
+  --art: #e59b89;
+  --art-hover: #edb2a3;
+}
+
+:root[data-theme='dark'] [data-art='files'] {
+  --art: #d9b16c;
+  --art-hover: #e6c58c;
+}
+
+:root[data-theme='dark'] [data-art='default'] {
+  --art: #b9a3d6;
+  --art-hover: #cab9e2;
+}
+
+:root[data-theme='dark'] .tag[data-art][aria-pressed='true'] {
+  color: var(--paper);
+}
+
+:root[data-theme='dark'] .tag[data-art] {
+  background: color-mix(in srgb, var(--art) 16%, var(--paper));
+}
+
+:root[data-theme='dark'] .tag[data-art]:hover {
+  background: color-mix(in srgb, var(--art) 22%, var(--paper));
+}
+
+:root[data-theme='dark'] .card-art[data-art] {
+  background: color-mix(in srgb, var(--art) 14%, var(--paper));
 }

@@ -1,6 +1,6 @@
 {
   "title": "PDF bewerken",
-  "description": "Voeg PDF's samen, splits pagina's, of draai, verplaats en verwijder ze.",
-  "version": "1",
+  "description": "Voeg PDF's, afbeeldingen, Word en Excel samen, of splits, draai, verplaats en verwijder pagina's.",
+  "version": "2.2.6",
   "tags": ["Document"]
 }

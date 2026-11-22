@@ -1,26 +1,39 @@
-import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, type Notice } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { sampleImage } from '@shared/sampleImage'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import './edit.css'
 import {
   aspect,
+  defaultBlur,
+  defaultInk,
+  defaultThickness,
   detectImage,
   exportEdit,
+  flipMarks,
+  flipShapes,
+  inks,
   loadImage,
+  markFromPoints,
   neutral,
   outputName,
   outputOf,
   paintEdit,
   previewCopy,
   previewPixels,
+  shapeFromPoints,
   sizeError,
   suggestedOutput,
+  turnMarks,
   turnQuarter,
+  turnShapes,
   outputs,
   type Adjustments,
   type ImageKind,
+  type Mark,
   type OutputId,
+  type Shape,
+  type ShapeKind,
 } from './edit'
 
 export function App() {
@@ -31,20 +44,49 @@ export function App() {
   const [edit, setEdit] = useState<Adjustments>(neutral(1, 1))
   const [output, setOutput] = useState<OutputId>('png')
   const [quality, setQuality] = useState(92)
+  const [marks, setMarks] = useState<Mark[]>([])
+  const [shapes, setShapes] = useState<Shape[]>([])
+  const [draft, setDraft] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null)
+  const [tool, setTool] = useState<Tool>('blur')
+  const [blurStrength, setBlurStrength] = useState(defaultBlur)
+  const [ink, setInk] = useState<string>(defaultInk)
+  const [thickness, setThickness] = useState(defaultThickness)
+  const [label, setLabel] = useState('Tekst')
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const dragRef = useRef<{ x: number; y: number } | null>(null)
   busyRef.current = busy
   const selected = outputOf(output)
   const problem = image ? sizeError(edit.width, edit.height) : null
+  const draftMark =
+    draft && isCover(tool) ? markFromPoints({ x: draft.x1, y: draft.y1 }, { x: draft.x2, y: draft.y2 }, tool) : null
+  const visibleMarks = draftMark && draftMark.w > 0 && draftMark.h > 0 ? [...marks, draftMark] : marks
+  const draftShape =
+    draft && !isCover(tool)
+      ? shapeFromPoints({ x: draft.x1, y: draft.y1 }, { x: draft.x2, y: draft.y2 }, tool, ink, label.trim() || 'Tekst')
+      : null
+  const visibleShapes = draftShape ? [...shapes, draftShape] : shapes
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !preview || problem) return
     const pixels = previewPixels(edit.width, edit.height)
-    paintEdit(canvas, preview, edit, pixels.width, pixels.height, output === 'jpeg')
-  }, [preview, edit, output, problem])
+    paintEdit(
+      canvas,
+      preview,
+      edit,
+      pixels.width,
+      pixels.height,
+      output === 'jpeg',
+      visibleMarks,
+      blurStrength,
+      true,
+      visibleShapes,
+      thickness,
+    )
+  }, [preview, edit, output, problem, visibleMarks, blurStrength, visibleShapes, thickness])
 
   useEffect(
     () =>
@@ -70,9 +112,12 @@ export function App() {
             const loaded = await loadFile(asFileList(sample))
             if (!loaded) return
             setEdit({ ...neutral(960, 640), width: 480, height: 320, contrast: 140 })
+            setMarks([{ x: 360 / 960, y: 350 / 640, w: 280 / 960, h: 120 / 640, kind: 'blur' }])
+            setShapes([shapeFromPoints({ x: 0.5, y: 0.36 }, { x: 0.74, y: 0.2 }, 'arrow', '#b42318', '')])
+            setBlurStrength(defaultBlur)
             setNotice({
               kind: 'info',
-              text: 'foto.jpg is 960 × 640. Contrast staat op 140% en de breedte op 480.',
+              text: 'foto.jpg is 960 × 640. Contrast staat op 140%, de breedte op 480, FOTO is vervaagd en een pijl wijst naar de zon.',
             })
           })
           .catch((cause: unknown) => {
@@ -95,6 +140,7 @@ export function App() {
       setKind(null)
       setImage(null)
       setPreview(null)
+      clearDrawings()
       setNotice({ kind: 'error', text: `${next.name} is geen PNG, JPEG, WebP of GIF.` })
       return false
     }
@@ -106,6 +152,8 @@ export function App() {
       setImage(loaded)
       setPreview(previewCopy(loaded, loaded.naturalWidth, loaded.naturalHeight))
       setEdit(neutral(loaded.naturalWidth, loaded.naturalHeight))
+      clearDrawings()
+      setBlurStrength(defaultBlur)
       setOutput(suggestedOutput(detected))
       setQuality(92)
       const extra = list && list.length > 1 ? ' Alleen het eerste bestand wordt gebruikt.' : ''
@@ -122,6 +170,7 @@ export function App() {
       setKind(null)
       setImage(null)
       setPreview(null)
+      clearDrawings()
       setNotice({
         kind: 'error',
         text: cause instanceof Error ? cause.message : 'Kon de afbeelding niet lezen.',
@@ -161,11 +210,28 @@ export function App() {
       width: current.height,
       height: current.width,
     }))
+    setMarks((current) => turnMarks(current, direction))
+    setShapes((current) => turnShapes(current, direction))
+    setDraft(null)
+  }
+
+  function flip(axis: 'x' | 'y') {
+    setEdit((current) =>
+      axis === 'x' ? { ...current, flipX: !current.flipX } : { ...current, flipY: !current.flipY },
+    )
+    setMarks((current) => flipMarks(current, axis))
+    setShapes((current) => flipShapes(current, axis))
+    setDraft(null)
   }
 
   function restore() {
     if (!image || !kind) return
     setEdit(neutral(image.naturalWidth, image.naturalHeight))
+    clearDrawings()
+    setBlurStrength(defaultBlur)
+    setThickness(defaultThickness)
+    setInk(defaultInk)
+    setLabel('Tekst')
     setOutput(suggestedOutput(kind))
     setQuality(92)
     setNotice(
@@ -182,10 +248,10 @@ export function App() {
     setBusy(true)
     setNotice(null)
     try {
-      let blob = await exportEdit(image, edit, selected.mime, quality / 100)
+      let blob = await exportEdit(image, edit, selected.mime, quality / 100, marks, blurStrength, shapes, thickness)
       let extension = selected.extension
       if (selected.id === 'webp' && blob.type !== 'image/webp') {
-        blob = await exportEdit(image, edit, 'image/png', 1)
+        blob = await exportEdit(image, edit, 'image/png', 1, marks, blurStrength, shapes, thickness)
         extension = 'png'
       }
       const name = outputName(file.name, extension)
@@ -201,6 +267,77 @@ export function App() {
     }
   }
 
+  function clearDrawings() {
+    setMarks([])
+    setShapes([])
+    setDraft(null)
+    setTool('blur')
+  }
+
+  function removeMark(index: number) {
+    setMarks((current) => current.filter((_, item) => item !== index))
+  }
+
+  function removeShape(index: number) {
+    setShapes((current) => current.filter((_, item) => item !== index))
+  }
+
+  function updateShapeText(index: number, text: string) {
+    setShapes((current) => current.map((shape, item) => (item === index ? { ...shape, text } : shape)))
+  }
+
+  function startDrag(event: PointerEvent) {
+    if (busy || problem) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const start = pointOf(event, canvas)
+    if (!start) return
+    event.preventDefault()
+    dragRef.current = start
+    setDraft({ x1: start.x, y1: start.y, x2: start.x, y2: start.y })
+    try {
+      canvas.setPointerCapture(event.pointerId)
+    } catch {
+      // A pointer that is already gone can still be dragged while it stays over the photo.
+    }
+  }
+
+  function moveDrag(event: PointerEvent) {
+    const start = dragRef.current
+    const canvas = canvasRef.current
+    if (!start || !canvas) return
+    const end = pointOf(event, canvas)
+    if (!end) return
+    setDraft({ x1: start.x, y1: start.y, x2: end.x, y2: end.y })
+  }
+
+  function endDrag(event: PointerEvent) {
+    const start = dragRef.current
+    dragRef.current = null
+    const canvas = canvasRef.current
+    setDraft(null)
+    if (!start || !canvas) return
+    const end = pointOf(event, canvas)
+    if (!end) return
+    const box = canvas.getBoundingClientRect()
+    if (isCover(tool)) {
+      const mark = markFromPoints(start, end, tool)
+      if (mark.w * box.width < 6 || mark.h * box.height < 6) return
+      setMarks((current) => [...current, mark])
+      return
+    }
+    const shape = shapeFromPoints(start, end, tool, ink, label.trim() || 'Tekst')
+    const width = Math.abs(shape.x2 - shape.x1) * box.width
+    const height = Math.abs(shape.y2 - shape.y1) * box.height
+    if (tool === 'arrow' ? Math.hypot(width, height) < 6 : width < 6 || height < 6) return
+    setShapes((current) => [...current, shape])
+  }
+
+  function cancelDrag() {
+    dragRef.current = null
+    setDraft(null)
+  }
+
   const shown = problem ? { kind: 'error' as const, text: problem } : notice
 
   return (
@@ -212,158 +349,293 @@ export function App() {
         onFiles={(files) => void loadFile(files)}
       />
       {file && image && preview ? (
-        <section class="panel">
-          <p>{caption(file.name, image, edit)}</p>
-          <div class="stage">
-            <canvas ref={canvasRef} class="preview" aria-label="Voorbeeld van de bewerkte afbeelding" />
+        <div class="sidebar-layout">
+          <div class="sidebar-main">
+            <section class="panel">
+              <p>{caption(file.name, image, edit, marks.length, shapes.length)}</p>
+              <div class="stage">
+                <canvas
+                  ref={canvasRef}
+                  class="preview"
+                  aria-label="Voorbeeld. Sleep om af te dekken of te tekenen."
+                  onPointerDown={startDrag}
+                  onPointerMove={moveDrag}
+                  onPointerUp={endDrag}
+                  onPointerCancel={cancelDrag}
+                />
+              </div>
+            </section>
           </div>
-          <p>
-            <strong>Draaien en spiegelen</strong>
-          </p>
-          <p class="actions">
-            <button type="button" class="secondary" disabled={busy} onClick={() => turn(-1)}>
-              Linksom
-            </button>
-            <button type="button" class="secondary" disabled={busy} onClick={() => turn(1)}>
-              Rechtsom
-            </button>
-            <button
-              type="button"
-              aria-pressed={edit.flipX}
-              class={edit.flipX ? undefined : 'secondary'}
-              disabled={busy}
-              onClick={() => setEdit((current) => ({ ...current, flipX: !current.flipX }))}
-            >
-              Spiegel horizontaal
-            </button>
-            <button
-              type="button"
-              aria-pressed={edit.flipY}
-              class={edit.flipY ? undefined : 'secondary'}
-              disabled={busy}
-              onClick={() => setEdit((current) => ({ ...current, flipY: !current.flipY }))}
-            >
-              Spiegel verticaal
-            </button>
-          </p>
-          <Slider
-            label="Rechtzetten"
-            min={-45}
-            max={45}
-            value={edit.straighten}
-            unit="°"
-            onChange={(straighten) => setEdit((current) => ({ ...current, straighten }))}
-          />
-          {edit.straighten !== 0 ? <p class="meta">De hoeken vallen weg zodat de foto het kader vult.</p> : null}
-          <p>
-            <strong>Formaat</strong>
-          </p>
-          <div class="sizes">
-            <label class="field">
-              Breedte
-              <input
-                type="number"
-                min={1}
-                max={8000}
-                step={1}
-                value={edit.width}
-                onInput={(event) => changeWidth(Number(event.currentTarget.value))}
+          <Sidebar title="Bewerken" description="Sleep over de foto om af te dekken of te tekenen.">
+            <SidebarSection title="Afdekken">
+              <div class="actions" role="group" aria-label="Soort afdekking">
+                <button
+                  type="button"
+                  aria-pressed={tool === 'blur'}
+                  class={tool === 'blur' ? undefined : 'secondary'}
+                  onClick={() => setTool('blur')}
+                >
+                  Vervagen
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={tool === 'black'}
+                  class={tool === 'black' ? undefined : 'secondary'}
+                  onClick={() => setTool('black')}
+                >
+                  Zwart
+                </button>
+              </div>
+              <p class="meta">Sleep een vlak over de foto. Draaien en spiegelen nemen het mee.</p>
+              {tool === 'blur' ? (
+                <Slider label="Sterkte" min={2} max={30} value={blurStrength} unit="" onChange={setBlurStrength} />
+              ) : null}
+              {marks.length > 0 ? (
+                <>
+                  <ul class="marks">
+                    {marks.map((mark, index) => (
+                      <li key={`${mark.kind}-${index}-${mark.x}-${mark.y}`}>
+                        <span>
+                          {mark.kind === 'blur' ? 'Vervagen' : 'Zwart'} {index + 1}
+                        </span>
+                        <button type="button" class="secondary" onClick={() => removeMark(index)}>
+                          Weg
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div class="actions">
+                    <button type="button" class="secondary" onClick={() => setMarks([])}>
+                      Vlakken wissen
+                    </button>
+                  </div>
+                </>
+              ) : null}
+            </SidebarSection>
+            <SidebarSection title="Tekenen">
+              <div class="actions" role="group" aria-label="Tekengereedschap">
+                {drawTools.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={tool === item.id}
+                    class={tool === item.id ? undefined : 'secondary'}
+                    onClick={() => setTool(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <p class="meta">Sleep over de foto voor een vorm, pijl of tekstvak.</p>
+              {!isCover(tool) ? (
+                <>
+                  <div class="swatches" role="group" aria-label="Kleur van de tekening">
+                    {inks.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        class="swatch"
+                        aria-label={item.label}
+                        aria-pressed={ink === item.value}
+                        style={{ background: item.value }}
+                        onClick={() => setInk(item.value)}
+                      />
+                    ))}
+                  </div>
+                  <Slider label="Lijndikte" min={2} max={16} value={thickness} unit="" onChange={setThickness} />
+                  {tool === 'text' ? (
+                    <label class="field">
+                      Tekst
+                      <input value={label} onInput={(event) => setLabel(event.currentTarget.value)} />
+                    </label>
+                  ) : null}
+                </>
+              ) : null}
+              {shapes.length > 0 ? (
+                <>
+                  <ul class="marks">
+                    {shapes.map((shape, index) => (
+                      <li key={`${shape.kind}-${index}-${shape.x1}-${shape.y1}`}>
+                        {shape.kind === 'text' ? (
+                          <input
+                            aria-label={`Tekst ${index + 1}`}
+                            value={shape.text}
+                            onInput={(event) => updateShapeText(index, event.currentTarget.value)}
+                          />
+                        ) : (
+                          <span>
+                            {shapeLabel(shape.kind)} {index + 1}
+                          </span>
+                        )}
+                        <button type="button" class="secondary" onClick={() => removeShape(index)}>
+                          Weg
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div class="actions">
+                    <button type="button" class="secondary" onClick={() => setShapes([])}>
+                      Tekeningen wissen
+                    </button>
+                  </div>
+                </>
+              ) : null}
+            </SidebarSection>
+            <SidebarSection title="Draaien en spiegelen">
+              <div class="actions" role="group" aria-label="Draaien en spiegelen">
+                <button type="button" class="secondary" disabled={busy} onClick={() => turn(-1)}>
+                  Linksom
+                </button>
+                <button type="button" class="secondary" disabled={busy} onClick={() => turn(1)}>
+                  Rechtsom
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={edit.flipX}
+                  class={edit.flipX ? undefined : 'secondary'}
+                  disabled={busy}
+                  onClick={() => flip('x')}
+                >
+                  Spiegel horizontaal
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={edit.flipY}
+                  class={edit.flipY ? undefined : 'secondary'}
+                  disabled={busy}
+                  onClick={() => flip('y')}
+                >
+                  Spiegel verticaal
+                </button>
+              </div>
+              <Slider
+                label="Rechtzetten"
+                min={-45}
+                max={45}
+                value={edit.straighten}
+                unit="°"
+                onChange={(straighten) => setEdit((current) => ({ ...current, straighten }))}
               />
-            </label>
-            <label class="field">
-              Hoogte
-              <input
-                type="number"
-                min={1}
-                max={8000}
-                step={1}
-                value={edit.height}
-                onInput={(event) => changeHeight(Number(event.currentTarget.value))}
+              {edit.straighten !== 0 ? <p class="meta">De hoeken vallen weg zodat de foto het kader vult.</p> : null}
+            </SidebarSection>
+            <SidebarSection title="Formaat">
+              <div class="sizes">
+                <label class="field">
+                  Breedte
+                  <input
+                    type="number"
+                    min={1}
+                    max={8000}
+                    step={1}
+                    value={edit.width}
+                    onInput={(event) => changeWidth(Number(event.currentTarget.value))}
+                  />
+                </label>
+                <label class="field">
+                  Hoogte
+                  <input
+                    type="number"
+                    min={1}
+                    max={8000}
+                    step={1}
+                    value={edit.height}
+                    onInput={(event) => changeHeight(Number(event.currentTarget.value))}
+                  />
+                </label>
+              </div>
+              <label class="choice">
+                <input
+                  type="checkbox"
+                  checked={edit.lock}
+                  onChange={(event) => {
+                    const lock = event.currentTarget.checked
+                    setEdit((current) => {
+                      if (!lock) return { ...current, lock }
+                      const height = Math.max(
+                        1,
+                        Math.round(current.width / aspect(image.naturalWidth, image.naturalHeight, current.quarter)),
+                      )
+                      return { ...current, lock, height }
+                    })
+                  }}
+                />
+                Verhouding behouden
+              </label>
+            </SidebarSection>
+            <SidebarSection title="Kleur">
+              <Slider
+                label="Helderheid"
+                min={0}
+                max={200}
+                value={edit.brightness}
+                unit="%"
+                onChange={(brightness) => setEdit((current) => ({ ...current, brightness }))}
               />
-            </label>
-          </div>
-          <label class="choice">
-            <input
-              type="checkbox"
-              checked={edit.lock}
-              onChange={(event) => {
-                const lock = event.currentTarget.checked
-                setEdit((current) => {
-                  if (!lock) return { ...current, lock }
-                  const height = Math.max(
-                    1,
-                    Math.round(current.width / aspect(image.naturalWidth, image.naturalHeight, current.quarter)),
-                  )
-                  return { ...current, lock, height }
-                })
-              }}
-            />
-            Verhouding behouden
-          </label>
-          <p>
-            <strong>Kleur</strong>
-          </p>
-          <Slider
-            label="Helderheid"
-            min={0}
-            max={200}
-            value={edit.brightness}
-            unit="%"
-            onChange={(brightness) => setEdit((current) => ({ ...current, brightness }))}
-          />
-          <Slider
-            label="Contrast"
-            min={0}
-            max={200}
-            value={edit.contrast}
-            unit="%"
-            onChange={(contrast) => setEdit((current) => ({ ...current, contrast }))}
-          />
-          <Slider
-            label="Verzadiging"
-            min={0}
-            max={200}
-            value={edit.saturation}
-            unit="%"
-            onChange={(saturation) => setEdit((current) => ({ ...current, saturation }))}
-          />
-          <label class="choice">
-            <input
-              type="checkbox"
-              checked={edit.grayscale}
-              onChange={(event) => setEdit((current) => ({ ...current, grayscale: event.currentTarget.checked }))}
-            />
-            Zwart-wit
-          </label>
-          <p>
-            <strong>Opslaan als</strong>
-          </p>
-          <p class="actions">
-            {outputs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                class={output === item.id ? undefined : 'secondary'}
-                onClick={() => setOutput(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </p>
-          <p class="meta">{selected.detail}</p>
-          {output !== 'png' ? (
-            <Slider label="Kwaliteit" min={50} max={100} value={quality} unit="%" onChange={setQuality} />
-          ) : null}
-          <p class="meta">Wordt opgeslagen als {outputName(file.name, selected.extension)}</p>
-          <p class="actions">
-            <button type="button" disabled={busy || !!problem} onClick={() => void save()}>
-              {busy ? 'Bezig…' : 'Opslaan'}
-            </button>
-            <button type="button" class="secondary" disabled={busy} onClick={restore}>
-              Herstel
-            </button>
-          </p>
-        </section>
+              <Slider
+                label="Contrast"
+                min={0}
+                max={200}
+                value={edit.contrast}
+                unit="%"
+                onChange={(contrast) => setEdit((current) => ({ ...current, contrast }))}
+              />
+              <Slider
+                label="Verzadiging"
+                min={0}
+                max={200}
+                value={edit.saturation}
+                unit="%"
+                onChange={(saturation) => setEdit((current) => ({ ...current, saturation }))}
+              />
+              <div class="actions" role="group" aria-label="Kleur of zwart-wit">
+                <button
+                  type="button"
+                  aria-pressed={!edit.grayscale}
+                  class={edit.grayscale ? 'secondary' : undefined}
+                  onClick={() => setEdit((current) => ({ ...current, grayscale: false }))}
+                >
+                  In kleur
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={edit.grayscale}
+                  class={edit.grayscale ? undefined : 'secondary'}
+                  onClick={() => setEdit((current) => ({ ...current, grayscale: true }))}
+                >
+                  Zwart-wit
+                </button>
+              </div>
+            </SidebarSection>
+            <SidebarSection title="Opslaan als">
+              <div class="actions" role="group" aria-label="Bestandsformaat">
+                {outputs.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={output === item.id}
+                    class={output === item.id ? undefined : 'secondary'}
+                    onClick={() => setOutput(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <p class="meta">{selected.detail}</p>
+              {output !== 'png' ? (
+                <Slider label="Kwaliteit" min={50} max={100} value={quality} unit="%" onChange={setQuality} />
+              ) : null}
+              <p class="meta">Wordt opgeslagen als {outputName(file.name, selected.extension)}</p>
+              <div class="actions">
+                <button type="button" disabled={busy || !!problem} onClick={() => void save()}>
+                  {busy ? 'Bezig…' : 'Opslaan'}
+                </button>
+                <button type="button" class="secondary" disabled={busy} onClick={restore}>
+                  Herstel
+                </button>
+              </div>
+            </SidebarSection>
+          </Sidebar>
+        </div>
       ) : null}
       <Status notice={shown} />
     </div>
@@ -406,11 +678,40 @@ function Slider({
   )
 }
 
-function caption(name: string, image: HTMLImageElement, edit: Adjustments) {
+type Tool = 'blur' | 'black' | ShapeKind
+
+const drawTools: { id: ShapeKind; label: string }[] = [
+  { id: 'rect', label: 'Rechthoek' },
+  { id: 'ellipse', label: 'Cirkel' },
+  { id: 'arrow', label: 'Pijl' },
+  { id: 'text', label: 'Tekst' },
+]
+
+function isCover(tool: Tool): tool is 'blur' | 'black' {
+  return tool === 'blur' || tool === 'black'
+}
+
+function shapeLabel(kind: ShapeKind) {
+  return drawTools.find((item) => item.id === kind)?.label ?? 'Tekening'
+}
+
+function caption(name: string, image: HTMLImageElement, edit: Adjustments, markCount: number, shapeCount: number) {
   const notes = []
   if (edit.quarter) notes.push(`stand ${edit.quarter * 90}°`)
   if (edit.flipX) notes.push('horizontaal gespiegeld')
   if (edit.flipY) notes.push('verticaal gespiegeld')
+  if (markCount === 1) notes.push('1 vlak afgedekt')
+  if (markCount > 1) notes.push(`${markCount} vlakken afgedekt`)
+  if (shapeCount === 1) notes.push('1 tekening')
+  if (shapeCount > 1) notes.push(`${shapeCount} tekeningen`)
   const extra = notes.length ? ` (${notes.join(', ')})` : ''
   return `${name} is ${image.naturalWidth} × ${image.naturalHeight} pixels. Uitvoer is ${edit.width} × ${edit.height} pixels${extra}.`
+}
+
+function pointOf(event: { clientX: number; clientY: number }, canvas: HTMLCanvasElement) {
+  const box = canvas.getBoundingClientRect()
+  if (box.width < 1 || box.height < 1) return null
+  const x = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width))
+  const y = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height))
+  return { x, y }
 }

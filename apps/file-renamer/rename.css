@@ -79,3 +79,18 @@ td {
 th {
   font-weight: 600;
 }
+
+.rename-tally {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+}
+
+/* In de zijbalk staat de tussenstand direct onder de kop van de groep, dus
+   zonder de ruimte die hij onder de namenlijst nodig had. */
+.sidebar .rename-tally {
+  margin: 0 0 0.5rem;
+}
+
+.rename-tally strong {
+  color: var(--ink);
+}

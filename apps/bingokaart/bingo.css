@@ -1,0 +1,85 @@
+.letters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.45rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+button.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 7.25rem;
+  padding: 0.55rem;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--panel);
+  font-size: 0.92rem;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+button.cell:hover {
+  background: var(--paper);
+}
+
+button.cell.marked,
+button.cell.marked:hover {
+  border-color: var(--success);
+  background: var(--success-bg);
+}
+
+button.cell.free,
+button.cell.free:hover {
+  cursor: default;
+}
+
+button.cell:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.actions button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.cell-text {
+  font-weight: 600;
+}
+
+button.cell.free .cell-text {
+  font-size: 1.2rem;
+}
+
+.cell-app {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+@media (max-width: 40rem) {
+  button.cell {
+    min-height: 5.5rem;
+    padding: 0.35rem;
+    font-size: 0.68rem;
+  }
+
+  .cell-app {
+    font-size: 0.62rem;
+  }
+
+  button.cell.free .cell-text {
+    font-size: 0.85rem;
+  }
+}

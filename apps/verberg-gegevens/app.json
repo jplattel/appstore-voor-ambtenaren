@@ -1,6 +1,6 @@
 {
   "title": "Gegevens verbergen",
   "description": "Vervang namen en nummers in een tekst door placeholders. Plak de tekst terug en de oorspronkelijke waarden komen terug. Alles blijft op dit apparaat.",
-  "version": "1",
+  "version": "1.1.11",
   "tags": ["Tekst"]
 }

@@ -1,6 +1,10 @@
 import JSZip from 'jszip'
 import { withStorePick } from './pick'
 
+function publishedApp(head: string) {
+  return head.includes("connect-src 'none'") || head.includes('connect-src https://tailcat.dev wss://*.ipn.dev')
+}
+
 function aborted(error: unknown) {
   return error instanceof DOMException && error.name === 'AbortError'
 }
@@ -30,7 +34,7 @@ export async function packStore(apps: { slug: string; title: string }[], signal:
     const htmlResponse = await fetchBytes(`./apps/${app.slug}.html`, signal)
     const htmlBytes = new Uint8Array(await htmlResponse.arrayBuffer())
     const head = new TextDecoder().decode(htmlBytes.subarray(0, 8000))
-    if (!htmlResponse.ok || !head.includes("connect-src 'none'")) {
+    if (!htmlResponse.ok || !publishedApp(head)) {
       throw new Error(`${app.title} staat niet als bestand op deze pagina.`)
     }
 

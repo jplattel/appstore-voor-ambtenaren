@@ -1,0 +1,151 @@
+/* De sneltoets staat als toets op de knop, zodat je hem niet hoeft te raden.
+   De kleur komt van de knop zelf, dus de toets klopt in licht en donker. */
+.lak-key {
+  display: inline-block;
+  min-width: 1.3em;
+  margin-left: 0.4rem;
+  padding: 0.05em 0.35em;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-family: inherit;
+  font-size: 0.85em;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* De drie stappen in de kop, overgenomen uit de aanpak van Tekst hernoemen:
+   een stap waar je nog niets kunt doen is uitgegrijsd en niet aanklikbaar. */
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: var(--muted);
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.step:hover {
+  color: var(--accent);
+  background: transparent;
+}
+
+.step.current {
+  color: var(--ink);
+}
+
+.step.done {
+  color: var(--success);
+}
+
+.step:disabled {
+  color: var(--muted);
+  background: transparent;
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.step-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.step.current .step-dot {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.step.done .step-dot {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.step-line {
+  flex: 1 1 1rem;
+  min-width: 0.75rem;
+  height: 1px;
+  background: var(--line);
+}
+
+.step-panel {
+  scroll-margin-top: 1rem;
+}
+
+.step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+
+.step-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.step-head .step-dot {
+  flex: 0 0 auto;
+  margin-top: 0.2rem;
+}
+
+/* De bestandskiezer en de sleep-hint vormen samen de ingang boven het tekstvak. */
+.drop-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.9rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.6rem;
+  background: var(--paper);
+}
+
+.drop-line .meta {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+
+/* De hoofdknop heeft een lange naam. Hij wrapt binnen de knop en de regels
+   blijven in het midden, zodat de knop in de .actions-rij netjes staat. */
+.lak-main {
+  max-width: 100%;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+@media (max-width: 34rem) {
+  .steps {
+    flex-wrap: wrap;
+  }
+
+  .step {
+    font-size: 0.9rem;
+  }
+
+  .step-line {
+    display: none;
+  }
+}

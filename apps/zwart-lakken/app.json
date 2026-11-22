@@ -1,6 +1,6 @@
 {
   "title": "Zwart lakken",
-  "description": "Vervang namen en nummers in een tekst door zwarte balken, of lak zelf een selectie.",
-  "version": "1",
-  "tags": ["Tekst"]
+  "description": "Vervang namen en nummers in een tekst, PDF of Word-bestand door zwarte balken.",
+  "version": "2.3.6",
+  "tags": ["Tekst", "Document"]
 }

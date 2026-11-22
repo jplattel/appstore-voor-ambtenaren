@@ -1,8 +1,10 @@
-import { ExampleButton } from '@shared/_components'
+import { ExampleButton, Sidebar, SidebarSection } from '@shared/_components'
 import '@shared/base.css'
+import { AppSettings, SettingsInfo } from '@shared/AppSettings'
 import { setExampleFiller } from '@shared/exampleFill'
 import { Help } from '@shared/Help'
 import { StoreFooter } from '@shared/StoreFooter'
+import { ThemeSwitch } from '@shared/ThemeSwitch'
 import { useEffect } from 'preact/hooks'
 import './guide.css'
 
@@ -20,13 +22,22 @@ export function StyleGuide() {
           <section class="specimen">
             <h2>Palet</h2>
             <ul class="swatches">
-              <li><span class="swatch primary" /> Primair <code>#154273</code></li>
-              <li><span class="swatch secondary" /> Secundair <code>#3d5166</code></li>
-              <li><span class="swatch info" /> Info <code>#0c5478</code></li>
-              <li><span class="swatch success" /> Geslaagd <code>#1f6b3a</code></li>
-              <li><span class="swatch warning" /> Waarschuwing <code>#8a5b00</code></li>
-              <li><span class="swatch error" /> Fout <code>#b42318</code></li>
+              <li><span class="swatch accent" /> Primair <code>--accent</code></li>
+              <li><span class="swatch secondary" /> Secundair <code>--secondary</code></li>
+              <li><span class="swatch info" /> Info <code>--info</code></li>
+              <li><span class="swatch success" /> Geslaagd <code>--success</code></li>
+              <li><span class="swatch warning" /> Waarschuwing <code>--warning</code></li>
+              <li><span class="swatch error" /> Fout <code>--error</code></li>
+              <li><span class="swatch ink" /> Tekst <code>--ink</code></li>
+              <li><span class="swatch muted" /> Gedempte tekst <code>--muted</code></li>
+              <li><span class="swatch paper" /> Achtergrond <code>--paper</code></li>
+              <li><span class="swatch panel" /> Paneel <code>--panel</code></li>
+              <li><span class="swatch line" /> Rand <code>--line</code></li>
             </ul>
+            <p class="meta">
+              De kleuren staan in <code>src/base.css</code> en volgen het systeem, tot iemand de schakelaar in het tandwiel
+              gebruikt; die keuze blijft bewaard. Gebruik de variabelen, geen vaste kleuren.
+            </p>
           </section>
 
           <section class="specimen">
@@ -42,14 +53,27 @@ export function StyleGuide() {
             <header class="page-header">
               <h1>Titel</h1>
               <p class="lede">Eén zin over wat de app doet.</p>
-              <Help>
-                <section class="panel">
-                  <p>
-                    <strong>Voorbeeld.</strong> Een kort voorbeeld van het gereedschap.
-                  </p>
-                  <ExampleButton id="guide" />
-                </section>
-              </Help>
+              <div class="page-tools">
+                <Help>
+                  <section class="panel">
+                    <p>
+                      <strong>Voorbeeld.</strong> Een kort voorbeeld van het gereedschap.
+                    </p>
+                    <ExampleButton id="guide" />
+                  </section>
+                </Help>
+              </div>
+            </header>
+          </section>
+
+          <section class="specimen">
+            <h2>Thema</h2>
+            <header class="page-header">
+              <h1>Titel</h1>
+              <p class="lede">De schakelaar zit in het tandwiel linksonder en onthoudt de keuze.</p>
+              <div class="page-tools">
+                <ThemeSwitch />
+              </div>
             </header>
           </section>
 
@@ -58,6 +82,58 @@ export function StyleGuide() {
             <section class="panel">
               <p>Een vlak met een rand voor het gereedschap zelf.</p>
             </section>
+          </section>
+
+          <section class="specimen">
+            <h2>Zijbalk</h2>
+            <p class="meta">
+              Een kolom met gegroepeerde bediening naast het werkvlak. Op brede schermen blijft hij in beeld en scrolt
+              hij apart; onder 48rem zakt hij onder het werkvlak. Zet hem in een <code>sidebar-layout</code> naast een
+              <code>sidebar-main</code>.
+            </p>
+            <div class="sidebar-layout">
+              <div class="sidebar-main">
+                <section class="panel">
+                  <p>Het werkvlak. Hier staat de foto, de pagina of het document.</p>
+                </section>
+              </div>
+              <Sidebar title="Bewerken" description="De bediening staat naast het werkvlak.">
+                <SidebarSection title="Afdekken">
+                  <div class="actions" role="group" aria-label="Voorbeeld van een keuze">
+                    <button type="button">Vervagen</button>
+                    <button type="button" class="secondary">
+                      Zwart
+                    </button>
+                  </div>
+                  <label class="field">
+                    Sterkte
+                    <input type="range" min={2} max={30} value={12} />
+                  </label>
+                </SidebarSection>
+                <SidebarSection title="Formaat" description="Een korte toelichting per groep.">
+                  <div class="actions" role="group" aria-label="Voorbeeld van draaien">
+                    <button type="button" class="secondary">
+                      Linksom
+                    </button>
+                    <button type="button" class="secondary">
+                      Rechtsom
+                    </button>
+                  </div>
+                  <label class="field">
+                    Breedte
+                    <input type="number" value={480} />
+                  </label>
+                </SidebarSection>
+                <SidebarSection title="Opslaan als">
+                  <div class="actions">
+                    <button type="button">Opslaan</button>
+                    <button type="button" class="secondary">
+                      Herstel
+                    </button>
+                  </div>
+                </SidebarSection>
+              </Sidebar>
+            </div>
           </section>
 
           <section class="specimen">
@@ -104,6 +180,16 @@ export function StyleGuide() {
             </p>
           </section>
 
+          <section class="specimen">
+            <h2>Focus</h2>
+            <p>Met Tab komt er een ring om het onderdeel dat je kiest. Hier staat de ring vast aan, zodat je hem ziet.</p>
+            <p class="actions">
+              <button class="focus-demo" type="button">Primair met ring</button>
+              <button class="secondary focus-demo" type="button">Secundair met ring</button>
+              <input class="focus-demo" type="text" value="Veld met ring" />
+            </p>
+          </section>
+
           <section class="specimen" id="button">
             <h2>Status</h2>
             <p class="status info">Info. Het bestand is van dit apparaat gelezen.</p>
@@ -115,7 +201,20 @@ export function StyleGuide() {
 
           <section class="specimen">
             <h2>Voettekst</h2>
-            <StoreFooter version="1" />
+            <StoreFooter />
+          </section>
+
+          <section class="specimen">
+            <h2>Instellingen</h2>
+            <p class="meta">
+              Het tandwiel linksonder opent dit paneel. Hier staat het los, zonder vaste plek in de hoek.
+            </p>
+            <div class="settings-demo">
+              <AppSettings />
+              <div class="panel">
+                <SettingsInfo meta={{ stage: 'beta', version: '2.0.0', contributors: ['Voorbeeld'] }} />
+              </div>
+            </div>
           </section>
 
           <section class="specimen">

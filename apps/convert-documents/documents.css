@@ -1,11 +1,165 @@
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: var(--muted);
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.step:hover {
+  color: var(--accent);
+  background: transparent;
+}
+
+.step.current {
+  color: var(--ink);
+}
+
+.step.done {
+  color: var(--success);
+}
+
+.step-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.step.current .step-dot {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.step.done .step-dot {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+/* De laatste stap is klaar én de stap waar je bent: het rondje kleurt groen
+   in plaats van het accent, zodat de tussenstand klopt. */
+.step.current.done .step-dot {
+  border-color: var(--success);
+  color: var(--accent-ink);
+  background: var(--success);
+}
+
+.step-line {
+  flex: 1 1 1rem;
+  min-width: 0.75rem;
+  height: 1px;
+  background: var(--line);
+}
+
+.step-panel {
+  scroll-margin-top: 1rem;
+}
+
+.step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+
+.step-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.step-head .step-dot {
+  margin-top: 0.2rem;
+}
+
+.step-note {
+  margin: 0.35rem 0 0;
+  color: var(--success);
+  font-size: 0.9rem;
+}
+
 .files {
-  margin: 0 0 0.75rem;
+  margin: 0.9rem 0 0;
   padding-left: 1.25rem;
+}
+
+.format-heading {
+  margin: 1rem 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+.result-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.result-item {
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--paper);
+}
+
+.result-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.result-name {
+  overflow-wrap: anywhere;
 }
 
 .result {
   max-height: 16rem;
-  margin: 0.75rem 0 0;
+  margin: 0.6rem 0 0;
   overflow: auto;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--panel);
   white-space: pre-wrap;
+}
+
+.binary-note {
+  margin: 0.6rem 0 0;
+}
+
+@media (max-width: 34rem) {
+  .steps {
+    flex-wrap: wrap;
+  }
+
+  .step {
+    font-size: 0.9rem;
+  }
+
+  .step-line {
+    display: none;
+  }
 }

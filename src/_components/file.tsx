@@ -42,11 +42,12 @@ type DropZoneProps = {
   multiple?: boolean
   directory?: boolean
   extra?: ComponentChildren
+  action?: ComponentChildren
   onFiles: (files: FileList | null) => void
   onTransfer?: (transfer: DataTransfer) => void
 }
 
-export function DropZone({ hint, label, accept, multiple, directory, extra, onFiles, onTransfer }: DropZoneProps) {
+export function DropZone({ hint, label, accept, multiple, directory, extra, action, onFiles, onTransfer }: DropZoneProps) {
   function drop(event: DragEvent) {
     event.preventDefault()
     if (onTransfer && event.dataTransfer) {
@@ -56,7 +57,7 @@ export function DropZone({ hint, label, accept, multiple, directory, extra, onFi
     onFiles(event.dataTransfer?.files ?? null)
   }
 
-  const button = (
+  const button = action ?? (
     <FileButton accept={accept} multiple={multiple} directory={directory} onFiles={onFiles}>
       {label}
     </FileButton>

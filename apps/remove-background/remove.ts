@@ -43,6 +43,12 @@ function loadSession() {
   return sessionPromise
 }
 
+// Het model wordt na het eerste beeld vast klaargezet, zodat de eerste klik
+// niet hoeft te wachten. De bytes zitten al in dit bestand.
+export function preload() {
+  return loadSession().then(() => undefined)
+}
+
 async function createSession() {
   const wasm = decodeBase64(wasmBase64)
   const model = decodeBase64(modelBase64)

@@ -1,21 +1,33 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { isGithubRepo } from '../scripts/githubRepo.mjs'
 
 const maxTitle = 256
 const maxUrl = 8000
 
-export function IdeaForm({ repo }: { repo: string }) {
-  const [title, setTitle] = useState('')
+/* `seed` is de zoekopdracht waarmee iemand geen app vond. Die vult de titel
+   vast in, zodat het idee niet opnieuw omschreven hoeft te worden. Wat de
+   bezoeker zelf al typte blijft staan; een vorige zoekopdracht wordt vervangen. */
+export function IdeaForm({ repo, seed = '' }: { repo: string; seed?: string }) {
+  const [title, setTitle] = useState(seed.slice(0, maxTitle))
   const [description, setDescription] = useState('')
   const [name, setName] = useState('')
   const [message, setMessage] = useState('')
   const [link, setLink] = useState('')
+  const seeded = useRef(seed.slice(0, maxTitle))
+
+  useEffect(() => {
+    const next = seed.slice(0, maxTitle)
+    if (next === seeded.current) return
+    const previous = seeded.current
+    seeded.current = next
+    setTitle((current) => (current.trim() === '' || current === previous ? next : current))
+  }, [seed])
 
   if (repo === '') {
     return (
       <section class="panel idea">
         <h2>Stel een idee voor</h2>
-        <p>Hier kun je straks een idee voor een app insturen. Deze pagina is nog niet gekoppeld aan een GitHub-repository.</p>
+        <p>Heb je een idee? Tof! Hier kun je straks een idee voor een app insturen. Deze pagina is nog niet gekoppeld aan een GitHub-repository.</p>
       </section>
     )
   }
@@ -60,7 +72,7 @@ export function IdeaForm({ repo }: { repo: string }) {
     <section class="panel idea">
       <h2>Stel een idee voor</h2>
       <p>
-        Beschrijf het idee. GitHub opent daarna een nieuw issue. Je hebt een GitHub-account nodig om het te versturen.
+        Heb je een idee wat ik de Appstore voor Ambtenaren zou kunnen? Beschrijf het idee. GitHub opent daarna een nieuw issue. Je hebt een GitHub-account nodig om het te versturen. In de toekomst wordt het vast ook mogelijk om het op een andere manier in te sturen!
       </p>
       <form onSubmit={onSubmit}>
         <label class="field">

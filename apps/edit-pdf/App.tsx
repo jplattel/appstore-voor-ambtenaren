@@ -1,13 +1,20 @@
-import { downloadBlob, DropZone, FileButton, Status, type Notice } from '@shared/_components'
+import {
+  downloadBlob,
+  DropZone,
+  FileButton,
+  Sidebar,
+  SidebarSection,
+  Status,
+  type Notice,
+} from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { samplePdf } from '@shared/samplePdf'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './edit.css'
 import type { PDFDocument } from 'pdf-lib'
+import { exampleSources } from './example'
 import {
   addBlankPage,
-  addImagePage,
-  addPdfPages,
   createPdf,
   deletePage,
   extractPages,
@@ -20,6 +27,7 @@ import {
   type PageSummary,
 } from './editor'
 import { renderPreviews } from './preview'
+import { addFilePages, fileAccept, rejectMessage, sourceKind } from './sources'
 
 export function App() {
   const [doc, setDoc] = useState<PDFDocument | null>(null)
@@ -51,6 +59,13 @@ export function App() {
           setSelected(1)
           setNotice({ kind: 'info', text: 'brief.pdf heeft vier pagina’s. Pagina 2 is gekozen. Kies Splitsen na deze pagina.' })
         })
+        return true
+      }),
+      setExampleFiller('sources', () => {
+        if (busyRef.current) return false
+        void exampleSources()
+          .then((files) => loadFile(asFileList(...files)))
+          .catch(() => setNotice({ kind: 'error', text: 'Kon het voorbeeld niet maken.' }))
         return true
       }),
     ]
@@ -96,26 +111,22 @@ export function App() {
 
   async function loadFile(list: FileList | null) {
     const files = [...(list ?? [])]
-    if (files.length === 0) return
-    const pdfs = files.filter(isPdf)
-    if (pdfs.length === 0) {
-      setNotice({ kind: 'error', text: `${files[0].name} is geen PDF.` })
+    if (files.length === 1 && sourceKind(files[0]) === 'pdf') {
+      await openPdfFile(files[0])
       return
     }
+    await addFiles(list)
+  }
+
+  async function openPdfFile(file: File) {
+    if (busyRef.current) return
+    busyRef.current = true
     setBusy(true)
     try {
-      if (doc && pdfs.length > 1) {
-        const index = insertAt()
-        const added = await appendPages(doc, pdfs, index)
-        if (added.total > 0) setSelected(index)
-        await useDoc(doc, addedNotice(added.total, pdfs.length, files.length - pdfs.length, added.failed))
-        return
-      }
-      const next = await openPdf(await pdfs[0].arrayBuffer())
-      const added = await appendPages(next, pdfs.slice(1), next.getPageCount())
-      setFileName(pdfs.length > 1 ? 'samengevoegd.pdf' : pdfs[0].name)
+      const next = await openPdf(await file.arrayBuffer())
+      setFileName(file.name)
       setSelected(null)
-      await useDoc(next, openedNotice(pdfs[0].name, pdfs.length, next.getPageCount(), added.failed, files.length - pdfs.length))
+      await useDoc(next, openedNotice(file.name, next.getPageCount()))
     } catch (cause) {
       setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon deze PDF niet openen.' })
     } finally {
@@ -144,63 +155,57 @@ export function App() {
     }
   }
 
-  async function fromPdf(list: FileList | null) {
+  async function addFiles(list: FileList | null) {
     const files = [...(list ?? [])]
     if (files.length === 0) return
-    const pdfs = files.filter(isPdf)
-    if (pdfs.length === 0) {
-      setNotice({ kind: 'error', text: `${files[0].name} is geen PDF.` })
+    const known = files.filter((file) => sourceKind(file))
+    const skipped = files.filter((file) => !sourceKind(file))
+    if (known.length === 0) {
+      setNotice({ kind: 'error', text: rejectMessage(files[0]) })
       return
     }
+    if (busyRef.current) return
+    busyRef.current = true
     setBusy(true)
+    const created = !doc
     try {
-      const next = await ensureDoc()
-      const index = next === doc ? insertAt() : 0
-      const added = await appendPages(next, pdfs, index)
-      if (added.total > 0) setSelected(index)
-      await useDoc(next, addedNotice(added.total, pdfs.length, files.length - pdfs.length, added.failed))
+      const next = doc ?? (await createPdf())
+      const index = created ? 0 : insertAt()
+      const added = await appendFiles(next, known, index)
+      if (added.pages === 0 || next.getPageCount() === 0) {
+        setNotice(addedNotice(0, known, skipped, added.failed, added.notes, added.reason, created))
+        return
+      }
+      if (created) {
+        setFileName(downloadName(known.filter((file) => !added.failed.includes(file.name))))
+        setSelected(null)
+      } else if (added.pages > 0) setSelected(index)
+      await useDoc(next, addedNotice(added.pages, known, skipped, added.failed, added.notes, added.reason, created))
     } catch (cause) {
-      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon die PDF niet toevoegen.' })
+      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon die bestanden niet toevoegen.' })
     } finally {
       setBusy(false)
     }
   }
 
-  async function appendPages(target: PDFDocument, pdfs: File[], index: number) {
+  async function appendFiles(target: PDFDocument, files: File[], index: number) {
     let at = index
-    let total = 0
+    let pages = 0
     const failed: string[] = []
-    for (const file of pdfs) {
+    const notes: string[] = []
+    let reason: string | undefined
+    for (const file of files) {
       try {
-        const count = await addPdfPages(target, await file.arrayBuffer(), at)
-        total += count
-        at += count
-      } catch {
+        const result = await addFilePages(target, file, at)
+        pages += result.pages
+        at += result.pages
+        if (result.note) notes.push(result.note)
+      } catch (cause) {
         failed.push(file.name)
+        if (files.length === 1 && cause instanceof Error) reason = cause.message
       }
     }
-    return { total, failed }
-  }
-
-  async function fromImage(list: FileList | null) {
-    const file = list?.[0]
-    if (!file) return
-    setBusy(true)
-    try {
-      const image = await imageBytes(file)
-      const next = await ensureDoc()
-      const index = next === doc ? insertAt() : 0
-      await addImagePage(next, image.bytes, image.kind, index)
-      setSelected(index)
-      await useDoc(next, { kind: 'success', text: `${file.name} staat op pagina ${index + 1}.` })
-    } catch (cause) {
-      setNotice({
-        kind: 'error',
-        text: cause instanceof Error ? cause.message : 'Kon de afbeelding niet op een pagina zetten.',
-      })
-    } finally {
-      setBusy(false)
-    }
+    return { pages, failed, notes, reason }
   }
 
   async function change(action: () => void | Promise<void>, message: string) {
@@ -280,90 +285,114 @@ export function App() {
   }
 
   const place = selected === null || !doc ? 'aan het eind' : `na pagina ${selected + 1}`
+  const splitProblem =
+    selected === null
+      ? 'Kies eerst een pagina. Splitsen na die pagina kan daarna.'
+      : selected >= pages.length - 1
+        ? 'Splitsen na de laatste pagina kan niet. Kies een eerdere pagina.'
+        : null
 
   return (
     <div class="stack">
-      <DropZone
-        hint="Zet hier een of meer PDF's neer, of begin met een lege pagina."
-        label="Kies een PDF"
-        accept="application/pdf,.pdf"
-        multiple
-        extra={
-          doc ? null : (
-            <button type="button" class="secondary" disabled={busy} onClick={() => void blank()}>
-              Lege pagina
-            </button>
-          )
-        }
-        onFiles={(files) => void loadFile(files)}
-      />
-      {doc ? (
-        <section class="panel">
-          <p>
-            {countLabel(pages.length)}. Nieuwe pagina's komen {place}.
-          </p>
-          <ul class="pages">
-            {pages.map((page, index) => (
-              <li key={index}>
-                <button
-                  type="button"
-                  class={`page${selected === index ? ' selected' : ''}`}
-                  aria-pressed={selected === index}
-                  onClick={() => setSelected(selected === index ? null : index)}
-                >
-                  {thumbs[index] ? <img src={thumbs[index]} alt="" /> : <span class="thumb" />}
-                  <span>
-                    Pagina {index + 1}
-                    <span class="meta">
-                      {page.widthMm} × {page.heightMm} mm
-                      {page.rotation ? `, ${page.rotation}°` : ''}
-                    </span>
-                  </span>
-                </button>
-                <span class="page-actions">
-                  <button type="button" disabled={busy || index === 0} onClick={() => void change(() => { if (movePage(doc, index, -1)) setSelected(index - 1) }, 'Pagina verplaatst.')}>
-                    Omhoog
-                  </button>
-                  <button type="button" disabled={busy || index === pages.length - 1} onClick={() => void change(() => { if (movePage(doc, index, 1)) setSelected(index + 1) }, 'Pagina verplaatst.')}>
-                    Omlaag
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => void change(() => rotatePage(doc, index), 'Pagina gedraaid.')}>
-                    Draaien
-                  </button>
-                  <button type="button" class="secondary" disabled={busy} onClick={() => void change(() => { deletePage(doc, index); setSelected(null) }, 'Pagina verwijderd.')}>
-                    Verwijderen
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-          {hidden > 0 ? <p class="meta">Van de laatste {hidden} pagina's is geen voorbeeld gemaakt.</p> : null}
-          <p class="actions">
-            <button type="button" disabled={busy} onClick={() => void blank()}>
-              Lege pagina
-            </button>
-            <FileButton secondary multiple accept="application/pdf,.pdf" onFiles={(files) => void fromPdf(files)}>
-              Pagina's toevoegen
-            </FileButton>
-            <FileButton
-              secondary
-              accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
-              onFiles={(files) => void fromImage(files)}
-            >
-              Van een afbeelding
-            </FileButton>
-            <button type="button" disabled={busy || pages.length === 0} onClick={() => void download()}>
-              {busy ? 'Bezig…' : 'Opslaan'}
-            </button>
-            <button type="button" class="secondary" disabled={busy || selected === null || selected >= pages.length - 1} onClick={() => void splitAfter()}>
-              Splitsen na deze pagina
-            </button>
-            <button type="button" class="secondary" disabled={busy || pages.length < 2} onClick={() => void splitEach()}>
-              Elke pagina apart
-            </button>
-          </p>
-        </section>
-      ) : null}
+      <div class="sidebar-layout">
+        <div class="sidebar-main">
+          <div class="stack">
+            <DropZone
+              hint="Zet hier PDF's, afbeeldingen, Word- of Excel-bestanden neer, of begin met een lege pagina."
+              label="Kies bestanden"
+              accept={fileAccept}
+              multiple
+              onFiles={(files) => void loadFile(files)}
+            />
+            {doc ? (
+              <section class="panel">
+                <p>
+                  {countLabel(pages.length)}. Nieuwe pagina's komen {place}.
+                </p>
+                <ul class="pages">
+                  {pages.map((page, index) => (
+                    <li key={index}>
+                      <button
+                        type="button"
+                        class={`page${selected === index ? ' selected' : ''}`}
+                        aria-pressed={selected === index}
+                        onClick={() => setSelected(selected === index ? null : index)}
+                      >
+                        {thumbs[index] ? <img src={thumbs[index]} alt="" /> : <span class="thumb" />}
+                        <span>
+                          Pagina {index + 1}
+                          <span class="meta">
+                            {page.widthMm} × {page.heightMm} mm
+                            {page.rotation ? `, ${page.rotation}°` : ''}
+                          </span>
+                        </span>
+                      </button>
+                      <span class="page-actions">
+                        <button type="button" disabled={busy || index === 0} onClick={() => void change(() => { if (movePage(doc, index, -1)) setSelected(index - 1) }, 'Pagina verplaatst.')}>
+                          Omhoog
+                        </button>
+                        <button type="button" disabled={busy || index === pages.length - 1} onClick={() => void change(() => { if (movePage(doc, index, 1)) setSelected(index + 1) }, 'Pagina verplaatst.')}>
+                          Omlaag
+                        </button>
+                        <button type="button" disabled={busy} onClick={() => void change(() => rotatePage(doc, index), 'Pagina gedraaid.')}>
+                          Draaien
+                        </button>
+                        <button type="button" class="secondary" disabled={busy} onClick={() => void change(() => { deletePage(doc, index); setSelected(null) }, 'Pagina verwijderd.')}>
+                          Verwijderen
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {hidden > 0 ? <p class="meta">Van de laatste {hidden} pagina's is geen voorbeeld gemaakt.</p> : null}
+              </section>
+            ) : null}
+          </div>
+        </div>
+        <Sidebar title="Toevoegen en opslaan">
+          <SidebarSection title="Toevoegen">
+            <div class="actions">
+              <button type="button" disabled={busy} onClick={() => void blank()}>
+                Lege pagina
+              </button>
+              <FileButton secondary multiple accept={fileAccept} onFiles={(files) => void addFiles(files)}>
+                Pagina's toevoegen
+              </FileButton>
+              <FileButton
+                secondary
+                accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
+                onFiles={(files) => void addFiles(files)}
+              >
+                Van een afbeelding
+              </FileButton>
+            </div>
+          </SidebarSection>
+          <SidebarSection title="Opslaan en splitsen">
+            <div class="actions">
+              <button type="button" disabled={busy || pages.length === 0} onClick={() => void download()}>
+                {busy ? 'Bezig…' : 'Opslaan'}
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy || splitProblem !== null}
+                aria-describedby={splitProblem ? 'split-hint' : undefined}
+                onClick={() => void splitAfter()}
+              >
+                Splitsen na deze pagina
+              </button>
+              <button type="button" class="secondary" disabled={busy || pages.length < 2} onClick={() => void splitEach()}>
+                Elke pagina apart
+              </button>
+            </div>
+            {splitProblem ? (
+              <p class="meta" id="split-hint">
+                {splitProblem}
+              </p>
+            ) : null}
+          </SidebarSection>
+        </Sidebar>
+      </div>
       <Status notice={notice} />
     </div>
   )
@@ -373,36 +402,52 @@ function countLabel(count: number) {
   return `${count} ${count === 1 ? 'pagina' : 'pagina\'s'}`
 }
 
-function isPdf(file: File) {
-  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+function openedNotice(name: string, pages: number): Notice {
+  if (pages === 0) return { kind: 'warning', text: `${name} heeft geen pagina's.` }
+  return { kind: 'info', text: `${name} heeft ${countLabel(pages)}.` }
 }
 
-function openedNotice(name: string, files: number, pages: number, failed: string[], skipped: number): Notice {
-  const kept = files - failed.length
-  if (pages === 0) {
-    const text = kept > 1 ? 'De PDF-bestanden hebben geen pagina\'s.' : `${name} heeft geen pagina's.`
-    return withSkips({ kind: 'warning', text }, failed, skipped)
-  }
-  const lead = kept > 1 ? `${kept} PDF-bestanden samengevoegd, ${countLabel(pages)}.` : `${name} heeft ${countLabel(pages)}.`
-  return withSkips({ kind: kept > 1 ? 'success' : 'info', text: lead }, failed, skipped)
-}
-
-function addedNotice(total: number, files: number, skipped: number, failed: string[]): Notice {
-  const kept = files - failed.length
+function addedNotice(
+  total: number,
+  files: File[],
+  skipped: File[],
+  failed: string[],
+  notes: string[],
+  reason: string | undefined,
+  created: boolean,
+): Notice {
+  const failedNames = new Set(failed)
+  const kept = files.filter((file) => !failedNames.has(file.name))
   if (total === 0) {
-    return withSkips({ kind: 'error', text: 'Kon geen pagina\'s toevoegen.' }, failed, skipped)
+    if (reason) return { kind: 'error', text: reason }
+    return withExtra({ kind: 'error', text: 'Kon geen pagina\'s toevoegen.' }, failed, skipped, notes)
   }
-  const lead = `${countLabel(total)} toegevoegd uit ${kept} PDF-bestand${kept === 1 ? '' : 'en'}.`
-  return withSkips({ kind: failed.length || skipped ? 'warning' : 'success', text: lead }, failed, skipped)
+  const lead = created
+    ? kept.length > 1
+      ? `${kept.length} bestanden samengevoegd, ${countLabel(total)}.`
+      : `${kept[0]?.name ?? 'Het bestand'} staat in de PDF, ${countLabel(total)}.`
+    : `${countLabel(total)} toegevoegd uit ${kept.length} ${kept.length === 1 ? 'bestand' : 'bestanden'}.`
+  const kind = failed.length || skipped.length || notes.length ? 'warning' : created && kept.length === 1 ? 'info' : 'success'
+  return withExtra({ kind, text: lead }, failed, skipped, notes)
 }
 
-function withSkips(notice: Notice, failed: string[], skipped: number): Notice {
-  const extra = [
-    failed.length ? `Niet gelukt: ${failed.join(', ')}.` : '',
-    skipped ? `${skipped} ${skipped === 1 ? 'bestand is geen PDF' : 'bestanden zijn geen PDF'}.` : '',
-  ].filter(Boolean)
+function withExtra(notice: Notice, failed: string[], skipped: File[], notes: string[]): Notice {
+  const extra = [failed.length ? `Niet gelukt: ${failed.join(', ')}.` : '', skipText(skipped), ...notes].filter(Boolean)
   if (extra.length === 0) return notice
   return { kind: notice.kind === 'error' ? 'error' : 'warning', text: `${notice.text} ${extra.join(' ')}` }
+}
+
+function skipText(files: File[]) {
+  if (files.length === 0) return ''
+  return files.map((file) => rejectMessage(file)).join(' ')
+}
+
+function downloadName(files: File[]) {
+  if (files.length !== 1) return 'samengevoegd.pdf'
+  const name = files[0].name
+  if (name.toLowerCase().endsWith('.pdf')) return name
+  const stem = name.replace(/\.[^.]+$/, '').trim() || 'document'
+  return `${stem}.pdf`
 }
 
 function pdfStem(fileName: string) {
@@ -411,37 +456,4 @@ function pdfStem(fileName: string) {
 
 function indexes(start: number, end: number) {
   return Array.from({ length: end - start + 1 }, (_, index) => start + index)
-}
-
-async function imageBytes(file: File) {
-  const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  if (file.type === 'image/png' || extension === 'png') return { bytes, kind: 'png' as const }
-  if (file.type === 'image/jpeg' || extension === 'jpg' || extension === 'jpeg') return { bytes, kind: 'jpg' as const }
-  const image = await loadImage(file)
-  const canvas = document.createElement('canvas')
-  canvas.width = image.naturalWidth
-  canvas.height = image.naturalHeight
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('Kon de afbeelding niet lezen.')
-  context.drawImage(image, 0, 0)
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-  if (!blob) throw new Error('Kon de afbeelding niet lezen.')
-  return { bytes: new Uint8Array(await blob.arrayBuffer()), kind: 'png' as const }
-}
-
-function loadImage(file: File) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const url = URL.createObjectURL(file)
-    const image = new Image()
-    image.onload = () => {
-      URL.revokeObjectURL(url)
-      resolve(image)
-    }
-    image.onerror = () => {
-      URL.revokeObjectURL(url)
-      reject(new Error('Kon de afbeelding niet lezen.'))
-    }
-    image.src = url
-  })
 }

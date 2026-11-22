@@ -1,5 +1,37 @@
 {
-  "name": "Appstore voor ambtenaren",
-  "url": "https://example.com/",
-  "github": ""
+  "name": "Appstore voor Ambtenaren",
+  "url": "https://ava.pilotinformatieautonomie.nl/",
+  "github": "jplattel/appstore-voor-ambtenaren",
+  "pages": [
+    { "id": "apps", "label": "Apps", "kind": "apps" },
+    {
+      "id": "why",
+      "label": "Waarom",
+      "heading": "Een zakmes voor ambtenaren",
+      "paragraphs": [
+        "Een scout draagt een zakmes: een klein gereedschap met een paar onderdelen, dat je overal mee naartoe neemt. Deze pagina is dat mes, maar dan voor ambtenaren. Een set kleine apps die je zelf ophaalt en op je eigen computer opent en gebruikt, zonder te installeren. Gewoon in je browser!",
+        "Je bent zelf verantwoordelijk voor het gebruik. Kijk of een app past bij je werk, bij de regels van je organisatie, en bij de gegevens die je erin stopt. De apps draaien op jouw apparaat. Wat je ermee doet, kies je zelf."
+      ]
+    },
+    { "id": "idea", "label": "Idee", "kind": "idea" },
+    {
+      "id": "about",
+      "label": "Over",
+      "heading": "Over deze pagina",
+      "paragraphs": [
+        "Appstore voor ambtenaren is een verzameling kleine apps die offline werken. Haal een app op als één HTML-bestand en open het op je computer. Er is geen installatie nodig, en het bestand heeft daarna geen internetverbinding nodig.",
+        "Open de lijst met tags, zoek een tag en kies er een of meer. Meerdere tags tegelijk laten de apps zien die ze allemaal hebben."
+      ]
+    },
+    {
+      "id": "security",
+      "label": "Beveiliging",
+      "heading": "Controleren of een bestand klopt",
+      "paragraphs": [
+        "Elke app is één HTML-bestand dat je downloadt en daarna zonder internet opent. Wat je in een app doet, blijft op je eigen computer. Er gaat niets naar een server.",
+        "Wil je zeker weten dat je hetzelfde bestand hebt als op deze pagina? Bij de download zit een klein tekstbestand met een code: een vingerafdruk van het bestand. Zijn die twee codes gelijk, dan is er niets aan het bestand veranderd."
+      ],
+      "digests": true
+    }
+  ]
 }

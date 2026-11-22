@@ -18,6 +18,7 @@ await rm(path.join(root, 'build'), { recursive: true, force: true })
 await mkdir(path.join(root, 'dist/apps'), { recursive: true })
 
 const integrity = {}
+const sizes = {}
 
 for (const app of apps) {
   process.env.BUILD_TARGET = app.slug
@@ -29,10 +30,12 @@ for (const app of apps) {
   const digest = createHash('sha256').update(bytes).digest('hex')
   await writeFile(path.join(root, 'dist/apps', `${app.slug}.html.sha256`), `${digest}  ${app.slug}.html\n`)
   integrity[app.slug] = digest
+  sizes[app.slug] = bytes.byteLength
 }
 
 await mkdir(path.join(root, 'build'), { recursive: true })
 await writeFile(path.join(root, 'build/integrity.json'), `${JSON.stringify(integrity, null, 2)}\n`)
+await writeFile(path.join(root, 'build/sizes.json'), `${JSON.stringify(sizes, null, 2)}\n`)
 
 process.env.BUILD_TARGET = 'store'
 await build({ configFile })

@@ -5,12 +5,28 @@ export function DocumentHelp() {
   return (
     <>
       <section class="panel">
-        <p>Zet een of meer DOCX-, PDF- of PPTX-bestanden neer. De woorden blijven behouden. De oorspronkelijke opmaak wordt niet gekopieerd.</p>
+        <p>
+          Zet een of meer DOCX-, PDF- of PPTX-bestanden neer. De woorden blijven behouden. De oorspronkelijke opmaak
+          wordt niet gekopieerd.
+        </p>
         <ol>
-          <li>Zet de bestanden neer, of kies ze.</li>
-          <li>Kies een uitvoer. Bij verschillende typen zie je alleen uitvoer die ze allemaal ondersteunen.</li>
-          <li>Eén bestand wordt direct gedownload. Meerdere bestanden worden documenten.zip.</li>
+          <li>
+            Zet de bestanden neer, of kies ze. Kies daarna de uitvoer. Bij verschillende typen zie je alleen uitvoer die
+            ze allemaal ondersteunen.
+          </li>
+          <li>
+            Kies Omzetten. De app zet de bestanden om en laat het resultaat meteen zien: bij tekst de eerste regels, bij
+            Word of PDF de naam, het formaat en de grootte.
+          </li>
+          <li>
+            Controleer het resultaat en kies Download het bestand. Wat je downloadt is precies wat je net zag; de app zet
+            bij het downloaden niets opnieuw om.
+          </li>
         </ol>
+        <p class="meta">
+          Eén bestand wordt als los bestand gedownload. Meerdere bestanden worden samen documenten.zip; elk bestand heeft
+          daar ook een eigen downloadknop.
+        </p>
       </section>
       {groups.flatMap((group) =>
         group.outputs.map((output) => (

@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import JSZip from 'jszip'
 import { discoverApps, readSite } from './discover.mjs'
-import { CONTENT_POLICY, STORE_CONTENT_POLICY } from './policy.mjs'
+import { CHAT_CONTENT_POLICY, CONTENT_POLICY, STORE_CONTENT_POLICY } from './policy.mjs'
 
 const sizeWarning = 5_000_000
 
@@ -19,7 +19,7 @@ export async function checkDist(root) {
   for (const file of htmlFiles) {
     const html = await readFile(file, 'utf8')
     const relative = path.relative(root, file)
-    const policy = file === path.join(root, 'dist/index.html') ? STORE_CONTENT_POLICY : CONTENT_POLICY
+    const policy = policyFor(root, file)
     if (!html.includes(policy)) failures.push(`${relative} is missing the content policy`)
     if (/<script\b[^>]*\ssrc=/i.test(html)) failures.push(`${relative} has an external script`)
     if (/<link\b[^>]*rel=["']stylesheet["'][^>]*href=/i.test(html)) {
@@ -65,6 +65,12 @@ export async function checkDist(root) {
   if (failures.length > 0) {
     throw new Error(failures.join('\n'))
   }
+}
+
+function policyFor(root, file) {
+  if (file === path.join(root, 'dist/index.html')) return STORE_CONTENT_POLICY
+  if (file === path.join(root, 'dist/apps/chat.html')) return CHAT_CONTENT_POLICY
+  return CONTENT_POLICY
 }
 
 async function readBytes(file) {

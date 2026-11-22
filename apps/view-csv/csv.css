@@ -57,8 +57,23 @@ th {
   color: var(--muted);
 }
 
+.selection-tally {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+}
+
+.selection-tally strong {
+  color: var(--ink);
+}
+
 .actions {
   margin-top: 0.75rem;
+}
+
+button:disabled,
+button:disabled:hover {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 textarea {

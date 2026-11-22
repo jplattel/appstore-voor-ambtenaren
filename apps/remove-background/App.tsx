@@ -1,9 +1,9 @@
-import { DropZone, previewDownload, Status, type Notice } from '@shared/_components'
+import { DropZone, previewDownload, Status, useModelReady, type Notice } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { sampleImage } from '@shared/sampleImage'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './remove.css'
-import { detectImage, pngName, removeBackground } from './remove'
+import { detectImage, pngName, preload, removeBackground } from './remove'
 
 export function App() {
   const [file, setFile] = useState<File | null>(null)
@@ -13,6 +13,7 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   busyRef.current = busy
+  const modelReady = useModelReady(preload)
 
   useEffect(
     () =>
@@ -27,7 +28,7 @@ export function App() {
           context.fill()
         }).then((file) => {
           loadFile(asFileList(file))
-          setNotice({ kind: 'info', text: 'foto.jpg staat klaar. Kies Verwijder de achtergrond.' })
+          setNotice({ kind: 'info', text: 'foto.jpg staat klaar. Kies Verwijder de achtergrond en sla op.' })
         }).catch((cause: unknown) => {
           setNotice({
             kind: 'error',
@@ -108,9 +109,14 @@ export function App() {
         <section class="panel">
           <p>{file.name}</p>
           <p class="meta">Wordt opgeslagen als {name}</p>
-          <button type="button" disabled={busy} onClick={() => void run()}>
-            {busy ? 'Bezig…' : 'Verwijder de achtergrond'}
+          <button type="button" disabled={busy || !modelReady} onClick={() => void run()}>
+            {busy ? 'Bezig…' : modelReady ? 'Verwijder de achtergrond en sla op' : 'Model laden…'}
           </button>
+          {modelReady ? null : (
+            <p class="meta">
+              Het model wordt eenmalig klaargezet. Dat duurt even; daarna werkt dit bestand zonder internet.
+            </p>
+          )}
           {previewUrl || sourceUrl ? (
             <p class={previewUrl ? 'preview-frame' : undefined}>
               <img

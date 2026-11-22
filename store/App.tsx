@@ -2,6 +2,10 @@ import type { AppMeta } from '@shared/appMeta'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import site from '../site.json'
 import hashes from 'virtual:integrity'
+import sizes from 'virtual:sizes'
+import { AppSettings } from '@shared/AppSettings'
+import { StoreFooter } from '@shared/StoreFooter'
+import { CardArt, cardArtKind, tagArt } from './CardArt'
 import { DownloadDialog } from './DownloadDialog'
 import { IdeaForm } from './IdeaForm'
 import { readStorePick } from './pick'
@@ -17,25 +21,67 @@ const apps = Object.entries(modules)
   .map(([file, meta]) => {
     const slug = file.match(/apps\/([^/]+)\/app\.json$/)?.[1]
     if (!slug) throw new Error(`Cannot read slug from ${file}`)
-    return { slug, ...meta, hash: hashes[slug] }
+    return { slug, ...meta, hash: hashes[slug], bytes: sizes[slug] }
   })
   .filter((app) => storePick === null || storePick.includes(app.slug))
   .sort((left, right) => left.title.localeCompare(right.title, 'nl'))
 
 const tags = [...new Set(apps.flatMap((app) => app.tags))].sort((left, right) => left.localeCompare(right, 'nl'))
 
-const tabs = [
-  { id: 'apps', label: 'Apps' },
-  { id: 'why', label: 'Waarom' },
-  { id: 'idea', label: 'Idee' },
-  { id: 'about', label: 'Over' },
-  { id: 'security', label: 'Beveiliging' },
-] as const
+/* De tabbladen en de tekst erachter staan in `site.json` onder `pages`, in de
+   volgorde van de balk. Zo is de tekst van de winkel aan te passen zonder de
+   code aan te raken. `kind` zegt wat voor paneel het is: zonder `kind` is het
+   een tekstpagina met een kop en alinea's. */
+type SitePage = {
+  id: string
+  label: string
+  kind?: string
+  heading?: string
+  paragraphs?: string[]
+  digests?: boolean
+}
 
-type TabId = (typeof tabs)[number]['id']
+const pages: SitePage[] = site.pages
+const tabs = pages.map((page) => ({ id: page.id, label: page.label }))
+/* De pagina met `kind: 'idea'` is het formulier waar een gemiste app naartoe
+   kan. Zonder repository is dat formulier een lege belofte, dus dan wijst de
+   lege zoekopdracht er niet heen. */
+const ideaPage = site.github ? pages.find((page) => page.kind === 'idea') : undefined
 type StoreView = 'cards' | 'list'
 
 const viewKey = 'store-view'
+
+function versionLine(app: { version?: string; stage?: string }) {
+  const parts = []
+  if (app.stage === 'alpha') parts.push('Alpha')
+  if (app.version) parts.push(`Versie ${app.version}`)
+  return parts.join(' · ')
+}
+
+// De grootte staat naast de versie, zodat je voor het downloaden weet waar je
+// aan begint: een paar apps dragen een model van tientallen megabytes in het
+// bestand. De getallen komen uit scripts/build.mjs en zijn er alleen in de
+// gebouwde winkel; in de ontwikkelserver staat er niets.
+const sizeFormat = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 })
+const smallSizeFormat = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 0 })
+
+function formatSize(bytes?: number) {
+  if (!bytes) return ''
+  const mb = bytes / 1_048_576
+  if (mb >= 1) return `${sizeFormat.format(mb)} MB`
+  return `${smallSizeFormat.format(bytes / 1024)} kB`
+}
+
+/* In de lijst staat de versie achter de titel en blijft de grootte rechts
+   staan, dus daar is de grootte alleen nodig. */
+function sizeLine(app: { bytes?: number }) {
+  return formatSize(app.bytes)
+}
+
+function metaLine(app: { version?: string; stage?: string; bytes?: number }) {
+  const parts = [versionLine(app), formatSize(app.bytes)]
+  return parts.filter(Boolean).join(' · ')
+}
 
 function storedView(): StoreView {
   try {
@@ -56,7 +102,7 @@ function rememberView(view: StoreView) {
 }
 
 export function App() {
-  const [tab, setTab] = useState<TabId>('apps')
+  const [tab, setTab] = useState(tabs[0].id)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [view, setView] = useState<StoreView>(storedView)
@@ -66,6 +112,9 @@ export function App() {
     rememberView(next)
   }
   const [downloadOpen, setDownloadOpen] = useState(false)
+  // De zoekopdracht waarmee iemand niets vond, gaat mee naar het ideeformulier:
+  // de titel staat dan alvast klaar en hoeft niet opnieuw getypt te worden.
+  const [ideaSeed, setIdeaSeed] = useState('')
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const visible = apps.filter((app) => {
     const text = `${app.title} ${app.description} ${app.slug} ${app.tags.join(' ')}`.toLowerCase()
@@ -74,6 +123,33 @@ export function App() {
 
   function toggleTag(tag: string) {
     setSelected((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]))
+  }
+
+  function clearFilters() {
+    setQuery('')
+    setSelected([])
+  }
+
+  /* De lege zoekopdracht noemt in één zin wat er niet gevonden is en biedt
+     daaronder twee uitwegen als gewone links, geen knoppen: het is een
+     terzijde, geen actiebalk. */
+  const trimmedQuery = query.trim()
+  const hasFilters = trimmedQuery !== '' || selected.length > 0
+  const clearLabel =
+    trimmedQuery && selected.length > 0
+      ? 'wis de zoekopdracht en tags'
+      : trimmedQuery
+        ? 'wis de zoekopdracht'
+        : 'wis de tags'
+
+  /* Naar het ideeformulier, met de zoekopdracht als begin van de titel. De
+     focus gaat mee naar het tabblad, net als bij pijltjestoetsen in de balk,
+     zodat de toetsenbordgebruiker niet ergens achterblijft. */
+  function suggestIdea() {
+    if (!ideaPage) return
+    setIdeaSeed(query.trim())
+    setTab(ideaPage.id)
+    document.getElementById(`tab-${ideaPage.id}`)?.focus()
   }
 
   function onTabKey(event: KeyboardEvent) {
@@ -166,33 +242,76 @@ export function App() {
               </div>
             </div>
             {visible.length === 0 ? (
-              <p>Geen apps gevonden.</p>
+              <div class="empty-search">
+                <p>
+                  Geen apps gevonden
+                  {trimmedQuery ? ` voor “${trimmedQuery}”` : ''}
+                  {selected.length > 0 ? ` met de tags ${selected.join(', ')}` : ''}.
+                </p>
+                {ideaPage ? (
+                  <p>
+                    Mis je een app die hier zou moeten staan?{' '}
+                    <button type="button" class="link-button" onClick={suggestIdea}>
+                      Stel een idee voor
+                    </button>
+                    .
+                  </p>
+                ) : null}
+                {hasFilters ? (
+                  <p>
+                    Of{' '}
+                    <button type="button" class="link-button" onClick={clearFilters}>
+                      {clearLabel}
+                    </button>{' '}
+                    om alles weer te zien.
+                  </p>
+                ) : null}
+              </div>
             ) : view === 'cards' ? (
               <ul class="cards">
-                {visible.map((app) => (
-                  <li class="card" key={app.slug}>
-                    <div class="card-top">
-                      <h2>{app.title}</h2>
-                      {app.version ? <p class="version">Versie {app.version}</p> : null}
-                    </div>
-                    <p>{app.description}</p>
-                    <div class="card-bottom">
-                      <AppActions app={app} />
-                      <AppTags app={app} selected={selected} onToggle={toggleTag} />
-                    </div>
-                  </li>
-                ))}
+                {visible.map((app) => {
+                  return (
+                    <li class="card" key={app.slug}>
+                      <CardArt kind={cardArtKind(app)} />
+                      <div class="card-body">
+                        <h2>
+                          <a class="app-title-link" href={appHref(app)}>
+                            {app.title}
+                          </a>
+                        </h2>
+                        <p>{app.description}</p>
+                      </div>
+                      <div class="card-footer">
+                        <AppActions app={app} compact />
+                        <div class="card-footer-info">
+                          <AppTags app={app} selected={selected} onToggle={toggleTag} />
+                          {metaLine(app) ? <p class="card-meta">{metaLine(app)}</p> : null}
+                        </div>
+                      </div>
+                    </li>
+                  )
+                })}
               </ul>
             ) : (
               <ul class="app-list">
                 {visible.map((app) => (
                   <li key={app.slug}>
+                    <CardArt
+                      kind={cardArtKind(app)}
+                      viewBox="158 6 136 68.8"
+                      preserveAspectRatio="xMidYMid meet"
+                    />
                     <div class="list-main">
                       <div class="card-top">
-                        <h2>{app.title}</h2>
+                        <h2>
+                          <a class="app-title-link" href={appHref(app)}>
+                            {app.title}
+                          </a>
+                          {versionLine(app) ? <span class="version">{versionLine(app)}</span> : null}
+                        </h2>
                         <div class="list-meta">
                           <AppTags app={app} selected={selected} onToggle={toggleTag} />
-                          {app.version ? <p class="version">Versie {app.version}</p> : null}
+                          {sizeLine(app) ? <p class="version">{sizeLine(app)}</p> : null}
                         </div>
                       </div>
                       <p>{app.description}</p>
@@ -205,71 +324,74 @@ export function App() {
           </>
         )}
       </div>
-      <div id="panel-why" class="tab-panel" role="tabpanel" aria-labelledby="tab-why" hidden={tab !== 'why'}>
-        <section class="panel why">
-          <h2>Een zakmes voor ambtenaren</h2>
-          <p>
-            Een scout draagt een zakmes: een klein gereedschap met een paar onderdelen, dat je overal mee naartoe neemt.
-            Deze pagina is dat mes, maar dan voor ambtenaren. Een set kleine apps die je zelf ophaalt en op je eigen
-            computer opent.
-          </p>
-          <p>
-            Je bent zelf verantwoordelijk voor het gebruik. Kijk of een app past bij je werk, bij de regels van je
-            organisatie, en bij de gegevens die je erin stopt. De apps draaien op jouw apparaat. Wat je ermee doet,
-            kies je zelf.
-          </p>
-        </section>
-      </div>
-      <div id="panel-about" class="tab-panel" role="tabpanel" aria-labelledby="tab-about" hidden={tab !== 'about'}>
-        <section class="panel about">
-          <h2>Over deze pagina</h2>
-          <p>
-            Appstore voor ambtenaren is een verzameling kleine apps die offline werken. Haal een app op als één
-            HTML-bestand en open het op je computer. Er is geen installatie nodig, en het bestand heeft daarna geen
-            internetverbinding nodig.
-          </p>
-          <p>
-            Open de lijst met tags, zoek een tag en kies er een of meer. Meerdere tags tegelijk laten de apps zien
-            die ze allemaal hebben.
-          </p>
-        </section>
-      </div>
-      <div id="panel-security" class="tab-panel" role="tabpanel" aria-labelledby="tab-security" hidden={tab !== 'security'}>
-        <section class="panel security">
-          <h2>Controleren of een bestand klopt</h2>
-          <p>
-            Elke app is één HTML-bestand. Op de gepubliceerde pagina staat bij elke app een SHA-256-code. Dat is een
-            vingerafdruk van dat bestand. Is de code van het bestand op je computer dezelfde als hier, dan is het
-            hetzelfde bestand als op deze pagina.
-          </p>
-          <p>
-            In de zip zit naast elke app een klein tekstbestand met die code. Open de map apps en controleer een
-            bestand met <code>shasum -a 256 -c naam.html.sha256</code>.
-          </p>
-          {apps.some((app) => app.hash) ? (
-            <ul class="digests">
-              {apps
-                .filter((app) => app.hash)
-                .map((app) => (
-                  <li key={app.slug}>
-                    <span>{app.title}</span>
-                    <code>{app.hash}</code>
-                  </li>
+      {/* De apps-pagina staat hierboven en hoort bij de state van deze pagina.
+          De overige panelen komen uit `site.json`, in dezelfde volgorde als de
+          balk. `kind: 'idea'` is het formulier; elk ander paneel is tekst met
+          een kop, alinea's en eventueel de vingerafdrukken uit de build. */}
+      {pages
+        .filter((page) => page.kind !== 'apps')
+        .map((page) => (
+          <div
+            id={`panel-${page.id}`}
+            key={page.id}
+            class="tab-panel"
+            role="tabpanel"
+            aria-labelledby={`tab-${page.id}`}
+            hidden={tab !== page.id}
+          >
+            {page.kind === 'idea' ? (
+              <IdeaForm repo={site.github} seed={ideaSeed} />
+            ) : (
+              <section class={`panel ${page.id}`}>
+                <h2>{page.heading}</h2>
+                {(page.paragraphs ?? []).map((text, index) => (
+                  <p key={`${page.id}-${index}`}>{text}</p>
                 ))}
-            </ul>
-          ) : (
-            <p>De codes staan hier na het publiceren van de pagina.</p>
-          )}
-        </section>
-      </div>
-      <div id="panel-idea" class="tab-panel" role="tabpanel" aria-labelledby="tab-idea" hidden={tab !== 'idea'}>
-        <IdeaForm repo={site.github} />
-      </div>
+                {page.digests ? <Digests apps={apps} /> : null}
+              </section>
+            )}
+          </div>
+        ))}
+      {/* Dezelfde voettekst als onder elke app, zodat een losse app en de
+          winkel waar hij vandaan komt hetzelfde slot hebben. Hier hangt hij
+          onder de winkel zelf, dus zonder "deze app"; hij staat binnen `main`
+          en daardoor op dezelfde breedte als de rest van de pagina. */}
+      <StoreFooter subject="store" />
+      <AppSettings />
     </main>
   )
 }
 
 type StoreApp = (typeof apps)[number]
+
+/* De vingerafdrukken komen uit de build en niet uit `site.json`: ze horen bij
+   het bestand dat net gemaakt is en veranderen bij elke build. De tekst
+   eromheen staat in de Beveiliging-pagina, met `digests: true`. */
+function Digests({ apps }: { apps: StoreApp[] }) {
+  return (
+    <details class="digests-more">
+      <summary>De vingerafdruk van elke app (SHA-256)</summary>
+      <p class="meta">
+        Voor wie het bestand met de hand wil nalopen. Open de map <code>apps</code> uit de zip en controleer een
+        bestand met <code>shasum -a 256 -c naam.html.sha256</code>.
+      </p>
+      {apps.some((app) => app.hash) ? (
+        <ul class="digests">
+          {apps
+            .filter((app) => app.hash)
+            .map((app) => (
+              <li key={app.slug}>
+                <span>{app.title}</span>
+                <code>{app.hash}</code>
+              </li>
+            ))}
+        </ul>
+      ) : (
+        <p>De codes staan hier na het publiceren van de pagina.</p>
+      )}
+    </details>
+  )
+}
 
 function countLabel(shown: number, total: number) {
   const totalText = total === 1 ? '1 app' : `${total} apps`
@@ -277,19 +399,59 @@ function countLabel(shown: number, total: number) {
   return `${shown} van ${totalText}`
 }
 
-function AppActions({ app }: { app: StoreApp }) {
-  const href = import.meta.env.DEV ? `/apps/${app.slug}/` : `./apps/${app.slug}.html`
+/* De titel en de knop Openen wijzen naar dezelfde plek: in de ontwikkelserver
+   naar de map van de app, in de gebouwde winkel naar het losse HTML-bestand.
+   Eén functie, zodat de twee nooit uit elkaar lopen. */
+function appHref(app: StoreApp) {
+  return import.meta.env.DEV ? `/apps/${app.slug}/` : `./apps/${app.slug}.html`
+}
+
+/* De twee acties delen een rand en vormen samen één groep, zodat de voettekst
+   van de kaart rustig blijft. In de kaart staan alleen de symbolen; in de
+   lijst staat het woord ernaast, want daar is ruimte genoeg. */
+function AppActions({ app, compact = false }: { app: StoreApp; compact?: boolean }) {
+  const href = appHref(app)
   return (
-    <p class="actions app-actions">
-      <a class="button" href={href} aria-label={`Openen ${app.title}`}>
-        Openen
+    <div class={`actions app-actions${compact ? ' app-actions--compact' : ''}`} role="group" aria-label={app.title}>
+      <a class="button" href={href} aria-label="Openen" title="Openen">
+        <OpenIcon />
+        {compact ? null : <span>Openen</span>}
       </a>
       {import.meta.env.DEV ? null : (
-        <a class="button secondary" href={href} download={`${app.slug}.html`} aria-label={`Downloaden ${app.title}`}>
-          Downloaden
+        <a
+          class="button secondary"
+          href={href}
+          download={`${app.slug}.html`}
+          aria-label="Downloaden"
+          title="Downloaden"
+        >
+          <DownloadIcon />
+          {compact ? null : <span>Downloaden</span>}
         </a>
       )}
-    </p>
+    </div>
+  )
+}
+
+/* Dezelfde lijnstijl als de iconen in de werkbalk: 16 bij 16, ronde lijnen en
+   geen vulling, zodat ze in hetzelfde ritme staan. */
+function OpenIcon() {
+  return (
+    <svg class="app-action-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d="M13.5 9.25V12.25A1.25 1.25 0 0 1 12.25 13.5H3.75A1.25 1.25 0 0 1 2.5 12.25V4.75A1.25 1.25 0 0 1 3.75 3.5H6.75" />
+      <path d="M9.5 2.5H13.5V6.5" />
+      <path d="M13.5 2.5L8 8" />
+    </svg>
+  )
+}
+
+function DownloadIcon() {
+  return (
+    <svg class="app-action-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d="M8 2.5V9.5" />
+      <path d="M5 6.5L8 9.5L11 6.5" />
+      <path d="M2.75 10.5V12.25A1.25 1.25 0 0 0 4 13.5H12A1.25 1.25 0 0 0 13.25 12.25V10.5" />
+    </svg>
   )
 }
 
@@ -306,7 +468,14 @@ function AppTags({
   return (
     <p class="card-tags">
       {app.tags.map((tag) => (
-        <button key={tag} type="button" class="tag" aria-pressed={selected.includes(tag)} onClick={() => onToggle(tag)}>
+        <button
+          key={tag}
+          type="button"
+          class="tag"
+          data-art={tagArt(tag) ?? undefined}
+          aria-pressed={selected.includes(tag)}
+          onClick={() => onToggle(tag)}
+        >
           {tag}
         </button>
       ))}
@@ -385,8 +554,9 @@ function TagPicker({
             <ul>
               {matches.map((tag) => (
                 <li key={tag}>
-                  <label>
+                  <label data-art={tagArt(tag) ?? undefined}>
                     <input type="checkbox" checked={selected.includes(tag)} onChange={() => onToggle(tag)} />
+                    {tagArt(tag) ? <span class="tag-swatch" aria-hidden="true" /> : null}
                     {tag}
                   </label>
                 </li>

@@ -77,7 +77,7 @@ function titleFromSlug(slug) {
 }
 
 function appJson(title, description) {
-  return `${JSON.stringify({ title, description, version: '1', tags: [] }, null, 2)}\n`
+  return `${JSON.stringify({ title, description, version: '1.0.0', tags: [] }, null, 2)}\n`
 }
 
 function indexHtml(title) {

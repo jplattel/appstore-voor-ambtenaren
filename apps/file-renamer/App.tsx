@@ -1,4 +1,12 @@
-import { downloadBlob, DropZone, FileButton, Status, type Notice } from '@shared/_components'
+import {
+  downloadBlob,
+  DropZone,
+  FileButton,
+  Sidebar,
+  SidebarSection,
+  Status,
+  type Notice,
+} from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
 import JSZip from 'jszip'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -74,6 +82,7 @@ export function App() {
     [items, options],
   )
   const shown = rows.slice(0, shownLimit)
+  const changedCount = rows.filter((row) => row.path !== row.nextPath).length
 
   function take(next: Incoming[]) {
     if (next.length === 0) {
@@ -122,150 +131,178 @@ export function App() {
 
   return (
     <div class="stack">
-      <DropZone
-        hint="Zet bestanden of een map neer. Je krijgt een kopie met nieuwe namen."
-        label="Kies bestanden"
-        multiple
-        extra={
-          <FileButton secondary directory onFiles={(files) => take(filesFromList(files))}>
-            Kies een map
-          </FileButton>
-        }
-        onFiles={(files) => take(filesFromList(files))}
-        onTransfer={(transfer) => void fromTransfer(transfer)}
-      />
-      <section class="panel">
-        <div class="choices">
-          <label class="choice">
-            <input type="checkbox" checked={lower} onChange={(event) => setLower(event.currentTarget.checked)} />
-            Kleine letters
-          </label>
-          <label class="choice">
-            <input type="checkbox" checked={dashes} onChange={(event) => setDashes(event.currentTarget.checked)} />
-            Spaties naar streepjes
-          </label>
-          <label class="choice">
-            <input type="checkbox" checked={accents} onChange={(event) => setAccents(event.currentTarget.checked)} />
-            Accenten weg
-          </label>
-          <label class="choice">
-            <input type="checkbox" checked={dateFirst} onChange={(event) => setDateFirst(event.currentTarget.checked)} />
-            Datum vooraan
-          </label>
-          <label class="choice">
-            <input type="checkbox" checked={number} onChange={(event) => setNumber(event.currentTarget.checked)} />
-            Nummeren
-          </label>
-        </div>
-        <div class="fields">
-          <label class="field">
-            {regex ? 'Patroon' : 'Zoek'}
-            <input
-              class={regex ? `pattern${problem ? ' invalid' : ''}` : undefined}
-              spellCheck={regex ? false : undefined}
-              autoCapitalize={regex ? 'off' : undefined}
-              placeholder={regex ? 'verslag-(\\d{4})' : undefined}
-              aria-invalid={problem ? true : undefined}
-              aria-describedby={problem ? 'regex-problem' : undefined}
-              value={find}
-              onInput={(event) => setFind(event.currentTarget.value)}
-            />
-          </label>
-          <label class="field">
-            Vervang door
-            <input
-              class={regex ? 'pattern' : undefined}
-              spellCheck={regex ? false : undefined}
-              autoCapitalize={regex ? 'off' : undefined}
-              placeholder={regex ? 'notulen-$1' : undefined}
-              value={replace}
-              onInput={(event) => setReplace(event.currentTarget.value)}
-            />
-          </label>
-          <label class="field">
-            Voorvoegsel
-            <input value={prefix} onInput={(event) => setPrefix(event.currentTarget.value)} />
-          </label>
-          <label class="field">
-            Achtervoegsel
-            <input value={suffix} onInput={(event) => setSuffix(event.currentTarget.value)} />
-          </label>
-          {number ? (
-            <label class="field">
-              Eerste nummer
-              <input type="number" min={0} value={start} onInput={(event) => setStart(event.currentTarget.value)} />
-            </label>
+      <div class="sidebar-layout">
+        <div class="sidebar-main">
+          <DropZone
+            hint="Zet bestanden of een map neer. Je krijgt een kopie met nieuwe namen."
+            label="Kies bestanden"
+            multiple
+            extra={
+              <FileButton secondary directory onFiles={(files) => take(filesFromList(files))}>
+                Kies een map
+              </FileButton>
+            }
+            onFiles={(files) => take(filesFromList(files))}
+            onTransfer={(transfer) => void fromTransfer(transfer)}
+          />
+          {rows.length > 0 ? (
+            <section class="panel">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Oud</th>
+                      <th>Nieuw</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((row, index) => (
+                      <tr key={`${row.path}-${index}`}>
+                        <td>{row.path}</td>
+                        <td>{row.nextPath}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {rows.length > shown.length ? <p class="meta">Alleen de eerste {shown.length} van {rows.length} namen staan hier. Opslaan pakt ze allemaal.</p> : null}
+            </section>
           ) : null}
         </div>
-        <details class="advanced">
-          <summary>Geavanceerd</summary>
-          <div class="choices">
-            <label class="choice">
-              <input type="checkbox" checked={regex} onChange={(event) => setRegex(event.currentTarget.checked)} />
-              Reguliere expressie
-            </label>
-            {regex ? (
-              <label class="choice">
-                <input type="checkbox" checked={ignoreCase} onChange={(event) => setIgnoreCase(event.currentTarget.checked)} />
-                Hoofdletters negeren
-              </label>
-            ) : null}
-            {regex ? (
-              <label class="choice">
+        <Sidebar title="Opties" description="Het voorbeeld beweegt mee met elke keuze.">
+          <SidebarSection title="Zoeken en vervangen">
+            <div class="fields">
+              <label class="field">
+                {regex ? 'Patroon' : 'Zoek'}
                 <input
-                  type="checkbox"
-                  checked={withExtension}
-                  onChange={(event) => setWithExtension(event.currentTarget.checked)}
+                  class={regex ? `pattern${problem ? ' invalid' : ''}` : undefined}
+                  spellcheck={regex ? false : undefined}
+                  autoCapitalize={regex ? 'off' : undefined}
+                  placeholder={regex ? 'verslag-(\\d{4})' : undefined}
+                  aria-invalid={problem ? true : undefined}
+                  aria-describedby={problem ? 'regex-problem' : undefined}
+                  value={find}
+                  onInput={(event) => setFind(event.currentTarget.value)}
                 />
-                Ook de extensie
               </label>
+              <label class="field">
+                Vervang door
+                <input
+                  class={regex ? 'pattern' : undefined}
+                  spellcheck={regex ? false : undefined}
+                  autoCapitalize={regex ? 'off' : undefined}
+                  placeholder={regex ? 'notulen-$1' : undefined}
+                  value={replace}
+                  onInput={(event) => setReplace(event.currentTarget.value)}
+                />
+              </label>
+            </div>
+            <details class="advanced">
+              <summary>Geavanceerd</summary>
+              <div class="choices">
+                <label class="choice">
+                  <input type="checkbox" checked={regex} onChange={(event) => setRegex(event.currentTarget.checked)} />
+                  Reguliere expressie
+                </label>
+                {regex ? (
+                  <label class="choice">
+                    <input type="checkbox" checked={ignoreCase} onChange={(event) => setIgnoreCase(event.currentTarget.checked)} />
+                    Hoofdletters negeren
+                  </label>
+                ) : null}
+                {regex ? (
+                  <label class="choice">
+                    <input
+                      type="checkbox"
+                      checked={withExtension}
+                      onChange={(event) => setWithExtension(event.currentTarget.checked)}
+                    />
+                    Ook de extensie
+                  </label>
+                ) : null}
+              </div>
+              {regex ? (
+                <p class="meta">
+                  {withExtension
+                    ? 'Het patroon zoekt in de hele bestandsnaam, inclusief de extensie.'
+                    : 'Het patroon zoekt in de naam, zonder de extensie.'}{' '}
+                  Daarna gelden de andere keuzes nog. $1 en $2 vullen een groep in.
+                </p>
+              ) : (
+                <p class="meta">Zoek vervangt de tekst letterlijk. Zet reguliere expressie aan voor een patroon.</p>
+              )}
+            </details>
+            {problem ? (
+              <p class="error" id="regex-problem" role="alert">
+                {problem}
+              </p>
             ) : null}
-          </div>
-          {regex ? (
-            <p class="meta">
-              {withExtension
-                ? 'Het patroon zoekt in de hele bestandsnaam, inclusief de extensie.'
-                : 'Het patroon zoekt in de naam, zonder de extensie.'}{' '}
-              Daarna gelden de andere keuzes nog. $1 en $2 vullen een groep in.
+          </SidebarSection>
+          <SidebarSection title="Namen opmaken">
+            <div class="fields">
+              <label class="field">
+                Voorvoegsel
+                <input value={prefix} onInput={(event) => setPrefix(event.currentTarget.value)} />
+              </label>
+              <label class="field">
+                Achtervoegsel
+                <input value={suffix} onInput={(event) => setSuffix(event.currentTarget.value)} />
+              </label>
+            </div>
+            <div class="choices">
+              <label class="choice">
+                <input type="checkbox" checked={lower} onChange={(event) => setLower(event.currentTarget.checked)} />
+                Kleine letters
+              </label>
+              <label class="choice">
+                <input type="checkbox" checked={dashes} onChange={(event) => setDashes(event.currentTarget.checked)} />
+                Spaties naar streepjes
+              </label>
+              <label class="choice">
+                <input type="checkbox" checked={accents} onChange={(event) => setAccents(event.currentTarget.checked)} />
+                Accenten weg
+              </label>
+              <label class="choice">
+                <input type="checkbox" checked={dateFirst} onChange={(event) => setDateFirst(event.currentTarget.checked)} />
+                Datum vooraan
+              </label>
+            </div>
+          </SidebarSection>
+          <SidebarSection title="Nummering">
+            <div class="choices">
+              <label class="choice">
+                <input type="checkbox" checked={number} onChange={(event) => setNumber(event.currentTarget.checked)} />
+                Nummeren
+              </label>
+            </div>
+            {number ? (
+              <label class="field">
+                Eerste nummer
+                <input type="number" min={0} value={start} onInput={(event) => setStart(event.currentTarget.value)} />
+              </label>
+            ) : (
+              <p class="meta">Zet nummeren aan om een volgnummer achter elke naam te zetten.</p>
+            )}
+          </SidebarSection>
+          <SidebarSection title="Opslaan">
+            <p class="rename-tally" aria-live="polite">
+              <strong>{changedCount} van {rows.length} namen</strong> veranderen.
             </p>
-          ) : (
-            <p class="meta">Zoek vervangt de tekst letterlijk. Zet reguliere expressie aan voor een patroon.</p>
-          )}
-        </details>
-        {problem ? (
-          <p class="error" id="regex-problem" role="alert">
-            {problem}
-          </p>
-        ) : null}
-      </section>
-      {rows.length > 0 ? (
-        <section class="panel">
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Oud</th>
-                  <th>Nieuw</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((row, index) => (
-                  <tr key={`${row.path}-${index}`}>
-                    <td>{row.path}</td>
-                    <td>{row.nextPath}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {rows.length > shown.length ? <p class="meta">Alleen de eerste {shown.length} van {rows.length} namen staan hier. Opslaan pakt ze allemaal.</p> : null}
-          <p class="actions">
-            <button type="button" disabled={busy || problem !== null} onClick={() => void save()}>
-              {busy ? 'Bezig…' : rows.length === 1 ? 'Opslaan' : 'Opslaan als zip'}
-            </button>
-          </p>
-        </section>
-      ) : null}
+            {changedCount === 0 ? (
+              <p class="meta">
+                {rows.length === 0
+                  ? 'Zet eerst bestanden in het werkvlak neer. Daarna pakt opslaan de nieuwe namen.'
+                  : 'Geen naam verandert nog. Pas een keuze aan; tot die tijd staat opslaan uit.'}
+              </p>
+            ) : null}
+            <div class="actions">
+              <button type="button" disabled={busy || problem !== null || changedCount === 0} onClick={() => void save()}>
+                {busy ? 'Bezig…' : rows.length <= 1 ? 'Opslaan' : 'Opslaan als zip'}
+              </button>
+            </div>
+          </SidebarSection>
+        </Sidebar>
+      </div>
       <Status notice={notice} />
     </div>
   )

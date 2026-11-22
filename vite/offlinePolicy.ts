@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Plugin } from 'vite'
-import { CONTENT_POLICY, STORE_CONTENT_POLICY } from '../scripts/policy.mjs'
+import { CHAT_CONTENT_POLICY, CONTENT_POLICY, STORE_CONTENT_POLICY } from '../scripts/policy.mjs'
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => {
@@ -43,7 +43,8 @@ export function offlinePolicy(options: {
         const withTitle = /<title>[\s\S]*?<\/title>/.test(html)
           ? html.replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`)
           : html.replace('<head>', `<head>\n    <title>${title}</title>`)
-        const policy = options.kind === 'store' ? STORE_CONTENT_POLICY : CONTENT_POLICY
+        const policy =
+          options.kind === 'store' ? STORE_CONTENT_POLICY : options.slug === 'chat' ? CHAT_CONTENT_POLICY : CONTENT_POLICY
         const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}">`
         if (/<meta[^>]*charset[^>]*>/i.test(withTitle)) {
           return withTitle.replace(/(<meta[^>]*charset[^>]*>)/i, `$1\n    ${meta}`)

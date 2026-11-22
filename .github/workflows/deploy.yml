@@ -1,0 +1,102 @@
+# Deploys what main holds. A push to main is normally a merged pull request that
+# passed the "Check pull request" workflow, so the files that reach the server
+# already built once. Running this by hand from another branch does nothing: the
+# guard below refuses anything but main, so a work branch cannot reach the live
+# site.
+#
+# The build is checked first: an app that still points at an external file, or a
+# SHA-256 that does not match, fails `npm run build`, so nothing broken is
+# copied over the live files.
+#
+# Repository secrets:
+#   SSH_PRIVATE_KEY  the private key that may log in to the server
+#   DEPLOY_USER      the user to log in as, for example root
+#   DEPLOY_HOST      the host name or address of the server
+#   DEPLOY_PATH      optional; the folder on the server that Caddy serves.
+#                    Defaults to /root/ava.
+
+name: Deploy to production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time, and a running copy is never cancelled: half a folder is
+# worse than a page that is a minute older. A push that arrives while another
+# deploy runs replaces the waiting one, so the newest commit is what lands last.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Only main reaches the server. A push is already limited to main by `on`,
+    # but a manual run can name any branch; this refuses those.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+
+      - name: Set up SSH key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          if [ -z "$SSH_PRIVATE_KEY" ] || [ -z "$DEPLOY_HOST" ]; then
+            echo "Set SSH_PRIVATE_KEY and DEPLOY_HOST in the repository secrets." >&2
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+
+      - name: Deploy with rsync
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/root/ava' }}
+        run: |
+          if [ -z "$DEPLOY_USER" ]; then
+            echo "Set DEPLOY_USER in the repository secrets." >&2
+            exit 1
+          fi
+          # dist/ is the site: index.html, apps/*.html, the SHA-256 sidecars and
+          # store.zip. --delete removes the file of an app that was removed from
+          # the repository, so an old download cannot stay reachable.
+          # --delay-updates holds each file under a temporary name and renames it
+          # at the end, so a copy that breaks leaves no half-written page.
+          rsync -avz --delete --delay-updates \
+            --exclude='.DS_Store' \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
+            dist/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH%/}/"
+
+      - name: Check the published page
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL || 'https://ava.pilotinformatieautonomie.nl/' }}
+        run: |
+          # A warning, not a failure: the page can be briefly unavailable while
+          # a proxy picks up the new files. A 404 here means the served folder
+          # and DEPLOY_PATH do not line up.
+          status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$PUBLIC_URL") || status="geen antwoord"
+          if [ "$status" = "200" ]; then
+            echo "$PUBLIC_URL antwoordt met 200."
+          else
+            echo "::warning::$PUBLIC_URL antwoordt met $status. Controleer of DEPLOY_PATH de map is die Caddy serveert."
+          fi

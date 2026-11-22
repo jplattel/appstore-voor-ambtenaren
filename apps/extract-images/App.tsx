@@ -149,7 +149,7 @@ export function App() {
           {group.images.length > 1 ? (
             <p class="actions">
               <button type="button" disabled={busy} onClick={() => void save(group.images, `${stem(group.source)}-afbeeldingen.zip`)}>
-                {busy ? 'Bezig…' : 'Alles opslaan als zip'}
+                {busy ? 'Bezig…' : 'Deze afbeeldingen als zip'}
               </button>
             </p>
           ) : null}
@@ -162,7 +162,7 @@ export function App() {
             disabled={busy}
             onClick={() => void save(groups.flatMap((group) => group.images.map((image) => ({ ...image, name: `${stem(group.source)}-${image.name}` }))), 'afbeeldingen.zip')}
           >
-            {busy ? 'Bezig…' : 'Alles opslaan als zip'}
+            {busy ? 'Bezig…' : 'Alle afbeeldingen als zip'}
           </button>
         </p>
       ) : null}

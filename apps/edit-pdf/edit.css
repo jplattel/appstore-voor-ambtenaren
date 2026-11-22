@@ -65,7 +65,21 @@
   color: var(--muted);
 }
 
-@media (max-width: 40rem) {
+button:disabled,
+button:disabled:hover {
+  cursor: not-allowed;
+  opacity: 0.55;
+  background: var(--accent);
+}
+
+button.secondary:disabled,
+button.secondary:disabled:hover {
+  background: var(--secondary);
+}
+
+/* De zijbalk houdt het werkvlak smal. Zodra het werkvlak niet meer de volle
+   breedte heeft, zakken de paginaknoppen onder de pagina in plaats van ernaast. */
+@media (max-width: 64rem) {
   .pages li {
     grid-template-columns: 1fr;
   }

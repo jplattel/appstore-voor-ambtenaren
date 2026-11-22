@@ -124,6 +124,7 @@ export async function detectNer(
   raw: string,
   classifier: TokenClassifier,
   minScore: number = MIN_SCORE,
+  onProgress?: (done: number, total: number) => void,
 ): Promise<Span[]> {
   const windows =
     classifier.countTokens === undefined
@@ -131,18 +132,29 @@ export async function detectNer(
       : planTokenWindows(raw, classifier.countTokens, NER_TOKEN_BUDGET, NER_TOKEN_OVERLAP);
 
   if (windows.length <= 1) {
-    return detectNerWindow(raw, classifier, minScore);
+    onProgress?.(0, 1);
+    const spans = await detectNerWindow(raw, classifier, minScore);
+    onProgress?.(1, 1);
+    return spans;
   }
 
   const spans: Span[] = [];
-  for (const window of windows) {
+  for (const [index, window] of windows.entries()) {
     // Windows run sequentially: they share one model/session, which is not safe
     // to drive with concurrent inference calls.
+    //
+    // Each window is a long synchronous stretch inside ORT's WASM runtime, so
+    // hand the event loop one turn between windows: the page keeps painting and
+    // an app can show how far the scan is. Without this a big document freezes
+    // the tab until the last window is done.
+    if (index > 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    onProgress?.(index, windows.length);
     const windowSpans = await detectNerWindow(raw.slice(window.start, window.end), classifier, minScore);
     for (const span of windowSpans) {
       spans.push({ ...span, start: span.start + window.start, end: span.end + window.start });
     }
   }
+  onProgress?.(windows.length, windows.length);
   return mergeSpans(spans);
 }
 

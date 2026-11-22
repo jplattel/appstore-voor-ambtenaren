@@ -137,6 +137,11 @@
 .type-key.pinky-r { background: #f6eaf2; }
 .type-key.thumb { background: #f0eeec; }
 
+/* The key colours stay light in both themes, so their text does too. */
+.type-key:is(.pinky-l, .ring-l, .middle-l, .index-l, .index-r, .middle-r, .ring-r, .pinky-r, .thumb) {
+  color: #1c1917;
+}
+
 .type-key.home {
   position: relative;
 }
@@ -164,6 +169,10 @@
   border-color: var(--error);
   color: #fff;
   background: var(--error);
+}
+
+:root[data-theme='dark'] .type-key.bad {
+  color: var(--paper);
 }
 
 .type-stats {

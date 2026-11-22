@@ -1,4 +1,6 @@
 export { downloadBlob, downloadUrl, previewDownload } from './download'
 export { ExampleButton } from './ExampleButton'
 export { DropZone, FileButton } from './file'
+export { useModelReady } from './model'
 export { Status, type Notice } from './notice'
+export { Sidebar, SidebarSection } from './sidebar'

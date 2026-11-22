@@ -6,9 +6,10 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 import { discoverApps } from '../scripts/discover.mjs'
 import { builtStamp } from './built.ts'
 import { devServer } from './devServer.ts'
-import { integrityMap } from './integrity.ts'
+import { integrityMap, sizesMap } from './integrity.ts'
 import { offlinePolicy } from './offlinePolicy.ts'
 import { ortOffline } from './ortOffline.ts'
+import { themeBoot } from './themeBoot.ts'
 import { wasmEmbed } from './wasmEmbed.ts'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -45,7 +46,7 @@ export function devConfig(): UserConfig {
   return {
     root,
     ...shared,
-    plugins: [devServer(), preact(), wasmEmbed(), ortOffline(), integrityMap(), builtStamp()],
+    plugins: [devServer(), themeBoot(), preact(), wasmEmbed(), ortOffline(), integrityMap(), sizesMap(), builtStamp()],
     build: {
       rollupOptions: { input },
     },
@@ -57,7 +58,7 @@ export function appBuildConfig(slug: string): UserConfig {
     root,
     ...shared,
     base: './',
-    plugins: [preact(), wasmEmbed(), ortOffline(), offlinePolicy({ kind: 'app', slug }), builtStamp(), viteSingleFile()],
+    plugins: [themeBoot(), preact(), wasmEmbed(), ortOffline(), offlinePolicy({ kind: 'app', slug }), builtStamp(), viteSingleFile()],
     build: productionBuild(
       path.join(root, 'build/tmp', slug),
       path.join(root, 'apps', slug, 'index.html'),
@@ -71,7 +72,7 @@ export function styleBuildConfig(): UserConfig {
     root,
     ...shared,
     base: './',
-    plugins: [preact(), offlinePolicy({ kind: 'page', title: 'Stijlen' }), builtStamp(), viteSingleFile()],
+    plugins: [themeBoot(), preact(), offlinePolicy({ kind: 'page', title: 'Stijlen' }), builtStamp(), viteSingleFile()],
     build: productionBuild(
       path.join(root, 'build/tmp/style'),
       path.join(root, 'style/index.html'),
@@ -85,7 +86,7 @@ export function storeBuildConfig(): UserConfig {
     root,
     ...shared,
     base: './',
-    plugins: [preact(), offlinePolicy({ kind: 'store' }), integrityMap(), builtStamp(), viteSingleFile()],
+    plugins: [themeBoot(), preact(), offlinePolicy({ kind: 'store' }), integrityMap(), sizesMap(), builtStamp(), viteSingleFile()],
     build: productionBuild(path.join(root, 'dist'), path.join(root, 'store/index.html'), false),
   }
 }

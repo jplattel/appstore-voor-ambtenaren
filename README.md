@@ -8,27 +8,42 @@ A static store of offline apps. Each app builds to one HTML file with its JavaSc
 npm install
 ```
 
-Set the store name and public URL in `site.json` before you publish. Every app footer links there. The URL must start with `http://` or `https://`. `github` is an optional `owner/repo`. When it is set, the store shows a form that opens a prefilled GitHub issue. Leave it empty to hide the form.
+Set the store name and public URL in `site.json` before you publish. Every app footer names the store and links from that name to the repository when `github` is set, otherwise to `url`. The URL must start with `http://` or `https://`. `github` is an optional `owner/repo`. When it is set, the store shows a form that opens a prefilled GitHub issue. Leave it empty to hide the form.
 
 ```json
 {
   "name": "Appstore voor ambtenaren",
   "url": "https://example.com/",
-  "github": ""
+  "github": "",
+  "pages": [
+    { "id": "apps", "label": "Apps", "kind": "apps" },
+    {
+      "id": "about",
+      "label": "Over",
+      "heading": "Over deze pagina",
+      "paragraphs": ["Eerste alinea.", "Tweede alinea."]
+    },
+    { "id": "idea", "label": "Idee", "kind": "idea" }
+  ]
 }
 ```
+
+`pages` is the tab bar: the order in the array is the order on the page, and each `label` is the text on the tab. The page with `kind: "apps"` is the app list and must come first; `kind: "idea"` is the idea form. Every other page is text: a `heading` and one or more `paragraphs`. Add `"digests": true` to a page to append the table of SHA-256 fingerprints that the build generates.
 
 ## Commands
 
 ```bash
 npm run dev
 npm run create-app -- <slug> --title "Name" --description "One sentence."
+npm run bump -- --patch --all
 npm run build
 ```
 
 `npm run dev` serves the store at http://localhost:5173/. Each app is at `/apps/<slug>/`. The component gallery is at `/style.html`.
 
 `npm run create-app` adds `apps/<slug>/`. The slug matches `[a-z0-9-]+`. `--title` and `--description` are optional.
+
+`npm run bump` raises the version in `apps/<slug>/app.json`. Use `--patch`, `--minor` or `--major`, then `--all` or the slugs. A change in `src/base.css` lands in every built app, so that change needs `--patch --all`.
 
 `npm run build` writes `dist/` and checks that every page is self-contained. It also writes `dist/apps/<slug>.html.sha256`. The store lists the same SHA-256. Check a download with:
 
@@ -42,7 +57,11 @@ Run that from the folder that contains the HTML file.
 
 Put the app in `apps/<slug>/`. The folder name is the download filename. `app.json` needs a `title`, a `description`, and a `tags` array. `version` is optional.
 
-`bootstrap` wraps every app in the same page: title, description, a Help & voorbeelden button when you pass help content, and a footer with the store link, the version, and the build date. Put the tool itself in `App.tsx`. Pass how-to and examples as the third argument. Shared controls live in `src/base.css` (`panel`, `field`, `button`, `button secondary`, `actions`, `status info`, `status success`, `status warning`, `status error`) and in `src/_components` (`DropZone`, `FileButton`, `Status`, and the download helpers).
+`bootstrap` wraps every app in the same page: title, description, a Help & voorbeelden button when you pass help content, a footer with the store link, and a cog at the bottom left with the theme switch, the version, the build date and a fingerprint of the code. Put the tool itself in `App.tsx`. Pass how-to and examples as the third argument. Shared controls live in `src/base.css` (`panel`, `field`, `button`, `button secondary`, `actions`, `status info`, `status success`, `status warning`, `status error`) and in `src/_components` (`DropZone`, `FileButton`, `Status`, and the download helpers).
+
+Colours come from the CSS variables in `src/base.css`. Each one has a light and a dark value. `themeBoot` (`vite/themeBoot.ts`) sets `data-theme` on `<html>` before the first paint: the remembered choice, otherwise the system setting. The switch in the cog comes from `ThemeSwitch`, and the choice is stored under `theme` in `localStorage`. Use the variables rather than fixed colours, so an app works in both themes.
+
+The font stack on `:root` in `src/base.css` starts with Rijksoverheid Sans and falls back to the system font (SF, Segoe UI, Ubuntu, Helvetica, Arial). A webfont is never downloaded, so the page only uses Rijksoverheid Sans when the machine already has it installed.
 
 Import anything the app needs, including `.wasm`. The build inlines those imports. A saved file cannot `fetch` other files.
 
@@ -51,3 +70,67 @@ Agents working in this repo should follow `AGENTS.md`.
 ## Publish
 
 Upload the contents of `dist/`. `index.html` is the store. `apps/<slug>.html` is a downloadable app. `store.zip` is that index plus every app and its SHA-256 file. “Download alle apps” opens a list. Leaving every app ticked downloads `store.zip`. Unticking apps packs a smaller zip in the browser, and the index in that zip lists only those apps. No server routes are required. The store page may read its own files. Each app still cannot.
+
+### Deploy
+
+`.github/workflows/deploy.yml` builds on every push to `main` and copies `dist/` to the server that serves the store at <https://ava.pilotinformatieautonomie.nl/>. The build checks that every page is self-contained before anything is copied, so a broken page never replaces a working one. The workflow needs four repository secrets:
+
+| Secret | What it is |
+| --- | --- |
+| `SSH_PRIVATE_KEY` | the private key that may log in to the server |
+| `DEPLOY_USER` | the user to log in as, for example `root` |
+| `DEPLOY_HOST` | the host name or address of the server |
+| `DEPLOY_PATH` | optional; the folder Caddy serves, `/root/ava` when it is missing |
+
+Every link in the store is relative (`./apps/<slug>.html`, `./store.zip`), so the files can sit in any folder. The subdomain is served at its root, so `index.html` answers on `/` and nothing needs rewriting.
+
+The copy uses `--delete`, so the served folder holds exactly what `dist/` holds: an app that is removed from the repository also disappears from the site. Keep nothing else in that folder.
+
+The last step asks the public URL for its status and prints a warning when it is not `200`. That catches a `DEPLOY_PATH` that does not match the folder Caddy serves, or DNS that does not point at the server yet. Set the repository variable `PUBLIC_URL` to check another address.
+
+### Branches
+
+`main` is the line that ships. Work happens on a branch, and a branch reaches `main` only through a pull request, so what is live is always something that merged.
+
+1. Branch off `main`: `git switch -c <naam>`.
+2. Commit and push the branch. `Check pull request` runs `npm run build`, the same command the deploy runs.
+3. Open a pull request against `main`. The check must be green.
+4. Merge the pull request. `Deploy to production` then copies `dist/` to the server.
+5. Tag on `main` when you want a release: `git switch main && git pull && git tag v1.0.0 && git push origin v1.0.0`.
+
+The three workflows have one job each, so nothing builds twice:
+
+| Workflow | Runs on | Does |
+| --- | --- | --- |
+| `ci.yml` | a pull request | builds, the check to pass before merging |
+| `deploy.yml` | a push to `main` | builds and copies `dist/` to the server |
+| `release.yml` | a tag `v*` | refuses the tag unless its commit is on `main`, then publishes `dist/store.zip` |
+
+`deploy.yml` and `release.yml` also check that they start from `main`. A manual run of the deploy on a work branch does nothing, and a tag on a work branch fails its check, so neither can put something live that did not come through `main`.
+
+### Protect main
+
+The workflows only guard what they run on. What stops a direct push to `main` is branch protection, which is a repository setting, not a file. Set it once:
+
+```bash
+gh api -X PUT repos/jplattel/appstore-voor-ambtenaren/branches/main/protection \
+  --input - <<'JSON'
+{
+  "required_status_checks": {
+    "strict": true,
+    "contexts": ["Check pull request / build"]
+  },
+  "enforce_admins": true,
+  "required_pull_request_reviews": {
+    "dismiss_stale_reviews": true,
+    "required_approving_review_count": 0
+  },
+  "restrictions": null,
+  "allow_force_pushes": false,
+  "allow_deletions": false
+}
+JSON
+```
+
+Or tick the same boxes in Settings → Branches → `main`: require a pull request before merging, require the `Check pull request / build` status, require branches to be up to date, and block force pushes. `required_approving_review_count` is `0` so you can merge your own pull request; raise it when someone else works on the repository. Keeping `enforce_admins` on means the rule also applies to you, which is the point of it; turn it off if you ever need to push a fix straight to `main` in an emergency.
+

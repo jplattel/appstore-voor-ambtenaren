@@ -7,8 +7,8 @@ export function CsvHelp() {
         <p>Je kiest zelf welke rijen en kolommen meekomen. De rest blijft op je computer.</p>
         <ol>
           <li>Zet een CSV neer. Een puntkomma, komma of tab wordt herkend.</li>
-          <li>Vink rijen of kolommen uit.</li>
-          <li>Kopieer de selectie, of sla haar op als xlsx.</li>
+          <li>Vink rijen of kolommen uit. Boven de knoppen zie je hoeveel rijen en kolommen er nog gekozen zijn.</li>
+          <li>Kopieer de selectie, of sla haar op als xlsx. Zonder minstens één rij en één kolom staan die knoppen uit.</li>
         </ol>
       </section>
       <section class="panel">

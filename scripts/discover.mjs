@@ -18,7 +18,52 @@ export function readSite(root) {
   if (typeof parsed.url !== 'string' || !/^https?:\/\//.test(parsed.url)) {
     throw new Error('site.json url must start with http:// or https://')
   }
+  readPages(parsed.pages)
   return { name: parsed.name, url: parsed.url, github: githubRepo(parsed.github) }
+}
+
+/* De tabbladen en hun tekst staan in `pages`. Een typefout daarin zou anders
+   pas in de browser blijken als een leeg tabblad, dus de build weigert het
+   meteen. De apps-pagina staat vooraan: dat paneel hoort bij de state van de
+   winkel en staat in de code, de rest wordt uit dit bestand gerenderd. */
+function readPages(pages) {
+  if (!Array.isArray(pages) || pages.length === 0) {
+    throw new Error('site.json pages must be a non-empty array')
+  }
+  const seen = new Set()
+  for (const [index, page] of pages.entries()) {
+    const where = `site.json pages[${index}]`
+    if (typeof page?.id !== 'string' || !slugPattern.test(page.id)) {
+      throw new Error(`${where} needs an id of lowercase letters, digits and dashes`)
+    }
+    if (seen.has(page.id)) throw new Error(`${where} repeats the id ${page.id}`)
+    seen.add(page.id)
+    if (typeof page.label !== 'string' || page.label.trim() === '') {
+      throw new Error(`${where} needs a label`)
+    }
+    if (page.kind !== undefined && page.kind !== 'apps' && page.kind !== 'idea') {
+      throw new Error(`${where} kind must be "apps" or "idea"`)
+    }
+    if (page.digests !== undefined && typeof page.digests !== 'boolean') {
+      throw new Error(`${where} digests must be true or false`)
+    }
+    if (page.kind === undefined) {
+      if (typeof page.heading !== 'string' || page.heading.trim() === '') {
+        throw new Error(`${where} needs a heading`)
+      }
+      if (!Array.isArray(page.paragraphs) || page.paragraphs.length === 0) {
+        throw new Error(`${where} needs a paragraphs array`)
+      }
+      for (const [at, text] of page.paragraphs.entries()) {
+        if (typeof text !== 'string' || text.trim() === '') {
+          throw new Error(`${where} paragraphs[${at}] must be a non-empty string`)
+        }
+      }
+    }
+  }
+  const appsPages = pages.filter((page) => page.kind === 'apps')
+  if (appsPages.length !== 1) throw new Error('site.json pages needs exactly one page with kind "apps"')
+  if (pages[0].kind !== 'apps') throw new Error('site.json pages must start with the page of kind "apps"')
 }
 
 export function discoverApps(root) {
@@ -50,9 +95,13 @@ export function discoverApps(root) {
       if (typeof meta.description !== 'string' || meta.description.trim() === '') {
         throw new Error(`apps/${slug}/app.json needs a description`)
       }
-      if (meta.version !== undefined && typeof meta.version !== 'string') {
-        throw new Error(`apps/${slug}/app.json version must be a string`)
+      if (meta.version !== undefined && !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(meta.version)) {
+        throw new Error(`apps/${slug}/app.json version must be semver (MAJOR.MINOR.PATCH)`)
       }
+      if (meta.stage !== undefined && meta.stage !== 'alpha' && meta.stage !== 'beta') {
+        throw new Error(`apps/${slug}/app.json stage must be alpha or beta`)
+      }
+      const contributors = readContributors(slug, meta.contributors)
       if (!Array.isArray(meta.tags)) {
         throw new Error(`apps/${slug}/app.json needs a tags array`)
       }
@@ -70,7 +119,24 @@ export function discoverApps(root) {
         title: meta.title,
         description: meta.description,
         version: meta.version,
+        stage: meta.stage,
+        contributors,
         tags,
       }
     })
+}
+
+function readContributors(slug, value) {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) {
+    throw new Error(`apps/${slug}/app.json contributors must be an array of names`)
+  }
+  const names = []
+  for (const name of value) {
+    if (typeof name !== 'string' || name.trim() === '') {
+      throw new Error(`apps/${slug}/app.json contributors must be non-empty strings`)
+    }
+    names.push(name.trim())
+  }
+  return names
 }

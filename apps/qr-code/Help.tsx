@@ -6,18 +6,32 @@ export function QrHelp() {
       <section class="panel">
         <p>De code wordt op dit apparaat gemaakt. Er wordt niets verstuurd.</p>
         <ol>
-          <li>Vul een tekst of een adres in.</li>
-          <li>Kies QR-code maken.</li>
-          <li>Bewaar de PNG.</li>
+          <li>Kies tekst of wifi.</li>
+          <li>Vul de tekst in, of de netwerknaam, de beveiliging en het wachtwoord.</li>
+          <li>Kies Maak de QR-code. Het voorbeeld verschijnt.</li>
+          <li>Kies Download de PNG om de afbeelding te bewaren.</li>
         </ol>
       </section>
       <section class="panel">
         <p>
-          <strong>Voorbeeld.</strong> <code>https://example.com/</code> wordt <code>qr-code.png</code>.
+          <strong>Tekst.</strong> <code>https://example.com/</code> wordt <code>qr-code.png</code>.
         </p>
         <ExampleButton />
       </section>
-      <p class="warning">Een heel lange tekst past niet in één code.</p>
+      <section class="panel">
+        <p>
+          <strong>Wifi.</strong> Een telefoon leest de code en kan op het netwerk. <code>Gastnetwerk</code> wordt{' '}
+          <code>qr-wifi.png</code>.
+        </p>
+        <ExampleButton id="wifi" />
+        <p>
+          Kies dezelfde beveiliging als het netwerk. WPA/WPA2 past bij de meeste netwerken. WPA3 is voor een netwerk
+          dat geen oudere apparaten toelaat. Zet verborgen netwerk aan als de naam niet in de lijst staat.
+        </p>
+      </section>
+      <p class="warning">
+        Een heel lange tekst past niet in één code. Deel een wifi-code alleen met mensen die op het netwerk mogen.
+      </p>
     </>
   )
 }
