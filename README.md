@@ -73,20 +73,19 @@ Upload the contents of `dist/`. `index.html` is the store. `apps/<slug>.html` is
 
 ### Deploy
 
-`.github/workflows/deploy.yml` builds on every push to `main` and copies `dist/` to the server that serves the store at <https://ava.pilotinformatieautonomie.nl/>. The build checks that every page is self-contained before anything is copied, so a broken page never replaces a working one. The workflow needs four repository secrets:
+`.github/workflows/deploy.yml` builds on every push to `main` and copies `dist/` to `/root/ava` on the server that serves the store at <https://ava.pilotinformatieautonomie.nl/>. The build checks that every page is self-contained before anything is copied, so a broken page never replaces a working one. The folder name is fixed in the workflow rather than read from a secret. The workflow needs three repository secrets:
 
 | Secret | What it is |
 | --- | --- |
 | `SSH_PRIVATE_KEY` | the private key that may log in to the server |
 | `DEPLOY_USER` | the user to log in as, for example `root` |
 | `DEPLOY_HOST` | the host name or address of the server |
-| `DEPLOY_PATH` | optional; the folder Caddy serves, `/root/ava` when it is missing |
 
 Every link in the store is relative (`./apps/<slug>.html`, `./store.zip`), so the files can sit in any folder. The subdomain is served at its root, so `index.html` answers on `/` and nothing needs rewriting.
 
 The copy uses `--delete`, so the served folder holds exactly what `dist/` holds: an app that is removed from the repository also disappears from the site. Keep nothing else in that folder.
 
-The last step asks the public URL for its status and prints a warning when it is not `200`. That catches a `DEPLOY_PATH` that does not match the folder Caddy serves, or DNS that does not point at the server yet. Set the repository variable `PUBLIC_URL` to check another address.
+The last step asks the public URL for its status and prints a warning when it is not `200`. That catches a folder Caddy does not serve, or DNS that does not point at the server yet. Set the repository variable `PUBLIC_URL` to check another address.
 
 ### Branches
 
