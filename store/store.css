@@ -447,6 +447,14 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   --art-hover: #5e3b09;
 }
 
+/* Mos voor post. De andere vijf zitten op blauw, teal, baksteen, amber en
+   pruim; dit is de open plek in de reeks, zodat een envelop op een rij kaarten
+   niet met een van hen te verwarren is. */
+[data-art='mail'] {
+  --art: #4c5a24;
+  --art-hover: #3a461b;
+}
+
 [data-art='default'] {
   --art: #5a4570;
   --art-hover: #46385a;
@@ -929,6 +937,11 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
 :root[data-theme='dark'] [data-art='files'] {
   --art: #d9b16c;
   --art-hover: #e6c58c;
+}
+
+:root[data-theme='dark'] [data-art='mail'] {
+  --art: #b9cc78;
+  --art-hover: #cadb92;
 }
 
 :root[data-theme='dark'] [data-art='default'] {

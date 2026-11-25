@@ -1,18 +1,21 @@
 import { useId } from 'preact/hooks'
 
-export type CardArtKind = 'document' | 'image' | 'pdf' | 'files' | 'default'
+export type CardArtKind = 'document' | 'image' | 'pdf' | 'files' | 'mail' | 'default'
 
 const sheet = 'M198 74L172.2 32.8Q168 26 175.8 24.1L224.2 11.9Q232 10 233.5 17.9L244 72'
 const page = 'M210 74L210 29Q210 22 217 22L258 22L277.6 39.9Q282 44 282 50L282 74'
 const frame = 'M210 74L210 29Q210 22 217 22L275 22Q282 22 282 29L282 74'
 const folder = 'M210 74L210 28Q210 22 216 22L231 22Q236 22 236 27L236 29Q236 34 241 34L276 34Q282 34 282 40L282 74'
 const tile = 'M220 74L220 30Q220 22 228 22L264 22Q272 22 272 30L272 74'
+// De envelop staat, net als de andere tekeningen, met de onderkant op de lijn.
+const envelope = 'M220 74L220 34Q220 28 226 28L266 28Q272 28 272 34L272 74'
 
 const behind: Record<CardArtKind, string> = {
   document: sheet,
   pdf: sheet,
   image: sheet,
   files: 'M198 74L166.6 37.3Q162 32 167.9 28.2L191 13.3Q196 10 200.4 14.1L211 24',
+  mail: sheet,
   default: sheet,
 }
 
@@ -21,6 +24,7 @@ const openings: Record<CardArtKind, string> = {
   pdf: `M-4 -4H484V88H-4Z ${page}Z`,
   image: `M-4 -4H484V88H-4Z ${frame}Z`,
   files: `M-4 -4H484V88H-4Z ${folder}Z`,
+  mail: `M-4 -4H484V88H-4Z ${envelope}Z`,
   default: `M-4 -4H484V88H-4Z ${tile}Z`,
 }
 
@@ -28,10 +32,12 @@ const tagToArt: Partial<Record<string, CardArtKind>> = {
   Document: 'document',
   Afbeelding: 'image',
   Bestanden: 'files',
+  'E-mail': 'mail',
 }
 
 export function cardArtKind(app: { title: string; tags: string[] }): CardArtKind {
   if (/\bpdf\b/i.test(app.title)) return 'pdf'
+  if (app.tags.includes('E-mail')) return 'mail'
   if (app.tags.includes('Afbeelding')) return 'image'
   if (app.tags.includes('Document')) return 'document'
   if (app.tags.includes('Bestanden')) return 'files'
@@ -81,6 +87,7 @@ const marks = {
   pdf: PdfMark,
   image: ImageMark,
   files: FileMark,
+  mail: MailMark,
   default: DefaultMark,
 }
 
@@ -122,6 +129,18 @@ function ImageMark() {
 
 function FileMark() {
   return <path d={folder} />
+}
+
+/* Een envelop: de romp met de onderkant op de lijn, en de klep als een V van
+   de bovenhoeken naar het midden. Verder niets, zodat hij op kaartformaat
+   meteen als post leest en niet als een formulier. */
+function MailMark() {
+  return (
+    <>
+      <path d={envelope} />
+      <path d="M222.5 31.5L246 50L269.5 31.5" />
+    </>
+  )
 }
 
 function DefaultMark() {
