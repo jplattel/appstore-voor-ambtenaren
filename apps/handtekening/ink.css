@@ -1,0 +1,46 @@
+/* De ruitjes onder de handtekening zijn het standaardbeeld voor doorzichtigheid.
+   Ze moeten licht blijven in beide thema's: donkere ruitjes zouden net lijken op
+   inkt, en dan zie je niet meer wat er wel en niet meegaat. */
+.ink-stage {
+  display: grid;
+  place-items: center;
+  min-height: 12rem;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #e6e3de 25%, transparent 25%, transparent 75%, #e6e3de 75%),
+    linear-gradient(45deg, #e6e3de 25%, transparent 25%, transparent 75%, #e6e3de 75%);
+  background-position: 0 0, 8px 8px;
+  background-size: 16px 16px;
+}
+
+.ink-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: 45vh;
+  height: auto;
+}
+
+.ink-stage p {
+  margin: 0;
+  color: #57534e;
+  text-align: center;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: 0.5rem;
+}
+
+/* De schuif hoort bij het veld, niet bij de invoervakken: geen kader of
+   binnenmarge, en de kleur van het accent. */
+input[type='range'] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+}

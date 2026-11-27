@@ -1,23 +1,34 @@
 :root {
   color-scheme: light;
-  --ink: #1c1917;
-  --muted: #57534e;
-  --line: #d6d3d1;
-  --paper: #fafaf9;
+  /* De kleuren komen uit de huisstijl van de Pilot Informatie Autonomie: het
+     heldere blauw uit het logo (#4876f9) op een diepe pruiminkt, met lavendel
+     als rustig vlak. De namen blijven dezelfde als in de rest van de winkel,
+     zodat een app zich niets van het merk hoeft aan te trekken. */
+  --ink: #22183b;
+  --muted: #5d5573;
+  --line: #dfe3f2;
+  --paper: #f5f6fa;
   --panel: #fff;
-  --accent: #154273;
-  --accent-hover: #0f3156;
+  --accent: #3f66e6;
+  --accent-hover: #3050c4;
   --accent-ink: #fff;
-  --secondary: #3d5166;
-  --secondary-hover: #2a3948;
-  --info: #0c5478;
-  --info-bg: #e5f2f8;
-  --success: #1f6b3a;
-  --success-bg: #e7f6ec;
-  --warning: #8a5b00;
-  --warning-bg: #fff6df;
-  --error: #b42318;
+  --secondary: #22183b;
+  --secondary-hover: #352a55;
+  --secondary-ink: #fff;
+  --info: #2f57c4;
+  --info-bg: #eef2fe;
+  --success: #1c7048;
+  --success-bg: #e8f6ee;
+  --warning: #8a5a00;
+  --warning-bg: #fff5df;
+  --error: #b3261e;
   --error-bg: #fdecea;
+  /* De balk boven elke pagina is een vlak van het merk, geen oppervlak van de
+     app: hij houdt in beide thema's dezelfde kleur en staat daarom hier, niet
+     in het donkere thema. De huisstijl gebruikt #4976f9; voor witte letters
+     erop is dat net te licht, dus deze tint is één stap dieper. */
+  --brand: #3f66e6;
+  --brand-ink: #fff;
   color: var(--ink);
   background: var(--paper);
   /* Rijksoverheid Sans staat bovenaan, maar alleen als die op het systeem is
@@ -27,36 +38,126 @@
   font-family: "Rijksoverheid Sans", "RijksoverheidSans", "RO Sans", system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, "Noto Sans", Ubuntu,
     Cantarell, sans-serif;
-  line-height: 1.5;
+  line-height: 1.65;
 }
 
 /* themeBoot in vite/ injects `data-theme` before the first paint: the remembered
    choice, or the system setting when there is none. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --ink: #e7e5e4;
-  --muted: #a6a09b;
-  --line: #3a3733;
-  --paper: #171614;
-  --panel: #211f1d;
-  --accent: #9cc3e8;
-  --accent-hover: #b6d3ef;
-  --accent-ink: #101820;
-  --secondary: #4a5f75;
-  --secondary-hover: #5a728b;
-  --info: #7cc4e8;
-  --info-bg: #122730;
-  --success: #86d5a1;
-  --success-bg: #132a1b;
-  --warning: #e6bc71;
-  --warning-bg: #2c2311;
-  --error: #f19b93;
-  --error-bg: #301714;
+  --ink: #eef1fb;
+  --muted: #a8a2c4;
+  --line: #353050;
+  --paper: #141126;
+  --panel: #1d1934;
+  --accent: #9db6ff;
+  --accent-hover: #b9ccff;
+  --accent-ink: #121027;
+  --secondary: #4b4470;
+  --secondary-hover: #5c5386;
+  --secondary-ink: #fff;
+  --info: #a3baff;
+  --info-bg: #1b2145;
+  --success: #86d8a9;
+  --success-bg: #132a1d;
+  --warning: #e8c17a;
+  --warning-bg: #2c2312;
+  --error: #f2a49d;
+  --error-bg: #321618;
 }
 
 body {
   margin: 0;
 }
+
+/* De merkbalk boven elke app en boven de winkel. Hij loopt van rand tot rand,
+   buiten de smalle kolom om, en draagt het icoon en de naam van de Pilot met
+   dezelfde tekening als op de site. De witte letters horen bij het blauwe
+   vlak: dat vlak houdt zijn eigen kleur, ook in het donkere thema.
+
+   De balk is een strook van 60 pixels, geen kop van de pagina: hij staat
+   links, op één lijn met de titel eronder, en neemt zo weinig hoogte dat het
+   gereedschap bovenaan in beeld blijft. */
+.brand-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 3.75rem;
+  max-height: 3.75rem;
+  padding: 0 1.25rem;
+  overflow: hidden;
+  background: var(--brand);
+  color: var(--brand-ink);
+}
+
+/* De binnenkant houdt dezelfde breedte en kantlijn als `.app` en `.page`,
+   zodat het icoon boven de titel staat en niet in de hoek van het scherm. */
+.brand-banner-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+}
+
+.brand-banner-icon {
+  display: block;
+  flex: none;
+  width: auto;
+  height: 1.75rem;
+}
+
+.brand-banner-name {
+  color: var(--brand-ink);
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.brand-banner-art {
+  position: absolute;
+  top: 50%;
+  right: -0.75rem;
+  width: auto;
+  height: 220%;
+  opacity: 0.85;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+@media (max-width: 40rem) {
+  .brand-banner-icon {
+    height: 1.5rem;
+  }
+
+  .brand-banner-name {
+    font-size: 0.65rem;
+  }
+
+  .brand-banner-art {
+    right: -1.5rem;
+    opacity: 0.55;
+  }
+}
+
+/* De koppen staan in de huisstijl: zwaar, in kapitalen en met een kleine
+   letterafstand. Het corps verschilt per plek en staat bij de plek zelf. */
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
 
 .app,
 .page {
@@ -126,7 +227,7 @@ body {
 
 .page-header h1 {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: clamp(1.6rem, 3.2vw, 2.1rem);
 }
 
 .lede {
@@ -156,7 +257,7 @@ body {
 .panel {
   padding: 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   background: var(--panel);
 }
 
@@ -190,7 +291,7 @@ body {
   overflow: auto;
   padding: 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   background: var(--panel);
 }
 
@@ -256,12 +357,13 @@ select {
 button,
 .button {
   display: inline-block;
-  padding: 0.5rem 0.85rem;
+  padding: 0.55rem 1.1rem;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: 999px;
   color: var(--accent-ink);
   background: var(--accent);
   font: inherit;
+  font-weight: 600;
   text-decoration: none;
   cursor: pointer;
 }
@@ -273,7 +375,7 @@ button:hover,
 
 button.secondary,
 .button.secondary {
-  color: #fff;
+  color: var(--secondary-ink);
   background: var(--secondary);
 }
 
@@ -428,7 +530,7 @@ dialog.settings-card {
   margin: 0;
   padding: 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   color: var(--ink);
   background: var(--panel);
   font: inherit;
@@ -567,7 +669,7 @@ button.theme-switch[aria-checked='true'] .theme-knob {
   margin: auto;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   color: var(--ink);
   background: var(--paper);
 }

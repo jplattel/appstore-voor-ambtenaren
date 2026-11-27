@@ -14,8 +14,12 @@ export function ZwartHelp() {
             selectie, of druk op <kbd class="lak-key">x</kbd> terwijl het stuk geselecteerd is.
           </li>
           <li>
-            Controleer het resultaat bij stap 3 en kopieer het of sla het op. De gelakte tekst staat daar niet meer
-            in.
+            Bij stap 3 staat bovenaan wat de app heeft gevonden: per soort hoeveel plekken, en welke waarden. Zo
+            controleer je of er niets ontbreekt en of er niets te veel weggaat. Kies Laat staan bij een soort die mag
+            blijven staan; het resultaat past zich meteen aan.
+          </li>
+          <li>
+            Controleer het resultaat en kopieer het of sla het op. De gelakte tekst staat daar niet meer in.
           </li>
         </ol>
       </section>

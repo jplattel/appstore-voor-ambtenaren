@@ -1,6 +1,7 @@
 import { ExampleButton, Sidebar, SidebarSection } from '@shared/_components'
 import '@shared/base.css'
 import { AppSettings, SettingsInfo } from '@shared/AppSettings'
+import { BrandHeader } from '@shared/BrandHeader'
 import { setExampleFiller } from '@shared/exampleFill'
 import { Help } from '@shared/Help'
 import { StoreFooter } from '@shared/StoreFooter'
@@ -23,6 +24,7 @@ export function StyleGuide() {
             <h2>Palet</h2>
             <ul class="swatches">
               <li><span class="swatch accent" /> Primair <code>--accent</code></li>
+              <li><span class="swatch brand" /> Merk <code>--brand</code></li>
               <li><span class="swatch secondary" /> Secundair <code>--secondary</code></li>
               <li><span class="swatch info" /> Info <code>--info</code></li>
               <li><span class="swatch success" /> Geslaagd <code>--success</code></li>
@@ -38,6 +40,15 @@ export function StyleGuide() {
               De kleuren staan in <code>src/base.css</code> en volgen het systeem, tot iemand de schakelaar in het tandwiel
               gebruikt; die keuze blijft bewaard. Gebruik de variabelen, geen vaste kleuren.
             </p>
+          </section>
+
+          <section class="specimen">
+            <h2>Merkbalk</h2>
+            <p class="meta">
+              Elke app en de winkel dragen boven aan de pagina de blauwe balk met het icoon en de naam van de Pilot
+              Informatie Autonomie. Hij staat buiten de smalle kolom, zodat hij van rand tot rand loopt.
+            </p>
+            <BrandHeader />
           </section>
 
           <section class="specimen">

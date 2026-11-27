@@ -278,6 +278,27 @@
   overflow-wrap: anywhere;
 }
 
+.snippet {
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+}
+
+.hit {
+  padding: 0 0.1rem;
+  border-radius: 0.2rem;
+  background: var(--warning-bg);
+  color: var(--ink);
+}
+
+.hit.next {
+  background: var(--success-bg);
+}
+
+.removed {
+  color: var(--muted);
+  font-style: italic;
+}
+
 .url-label {
   min-width: 3.2rem;
   color: var(--muted);

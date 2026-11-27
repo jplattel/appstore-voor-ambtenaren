@@ -1,7 +1,7 @@
 {
   "title": "Bingokaart",
   "description": "Maak een willekeurige bingokaart met situaties uit de appstore en sla die op als pdf.",
-  "version": "1.1.10",
+  "version": "1.2.1",
   "stage": "alpha",
   "tags": ["Spel"]
 }

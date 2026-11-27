@@ -29,7 +29,7 @@ export function StoreFooter({ subject = 'app' }: { subject?: 'app' | 'store' }) 
           <><a href={href}>{site.name}</a>{' '}</>
         )}
         <span class="footer-sep" aria-hidden="true">|</span>{' '}
-        <a href="https://pilotinformatieautonomie.nl/">One project of many from the Pilot Informatie Autonomie</a>.
+        <a href="https://pilotinformatieautonomie.nl/">Een van de projecten van de Pilot Informatie Autonomie</a>.
       </p>
     </footer>
   )

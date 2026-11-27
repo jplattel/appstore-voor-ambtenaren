@@ -4,7 +4,16 @@ import JSZip from 'jszip'
 import { Fragment } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import './wizard.css'
-import { kindLabel, kindOf, maxFiles, readLinks, rewrite, type FoundLink, type LoadedFile } from './links'
+import {
+  kindLabel,
+  kindOf,
+  maxFiles,
+  readDocument,
+  rewrite,
+  textHits,
+  type Change,
+  type LoadedFile,
+} from './links'
 import {
   applyRule,
   applyRules,
@@ -24,10 +33,26 @@ const accept =
 
 type Draft = Omit<Rule, 'id'>
 
-type Match = FoundLink & { fileIndex: number; nextUrl: string }
+type Match = {
+  id: string
+  kind: 'hyperlink' | 'text' | 'plain'
+  part: string
+  /** De tekst zoals hij nu in het bestand staat, voor het scherm. */
+  url: string
+  /** Exacte tekst in het bestand, voor het herschrijven. */
+  raw: string
+  nextUrl: string
+  location: string
+  fileIndex: number
+  /** Alleen bij gewone tekst: de alinea, de plek en de tekst eromheen. */
+  paragraph?: number
+  offset?: number
+  before?: string
+  after?: string
+}
 
 const emptyDraft: Draft = {
-  type: 'domain-path',
+  type: 'text',
   pattern: '',
   replace: '',
   keepRest: true,
@@ -35,9 +60,15 @@ const emptyDraft: Draft = {
   stripPathPrefix: '',
   addPathPrefix: '',
   pathTransforms: [],
+  ignoreCase: false,
 }
 
 const scenarios: { type: RuleType; title: string; description: string }[] = [
+  {
+    type: 'text',
+    title: 'Tekst vervangen',
+    description: 'Een woord, naam of zin die overal in het document anders moet.',
+  },
   {
     type: 'domain-path',
     title: 'Website verhuisd',
@@ -61,6 +92,12 @@ const scenarios: { type: RuleType; title: string; description: string }[] = [
 ]
 
 const fieldText: Record<RuleType, { pattern: string; replace: string; patternHint: string; replaceHint: string }> = {
+  text: {
+    pattern: 'Oude tekst',
+    replace: 'Nieuwe tekst',
+    patternHint: 'Zoals het nu in het document staat',
+    replaceHint: 'Laat leeg om het weg te halen',
+  },
   'domain-path': {
     pattern: 'Oud webadres',
     replace: 'Nieuw webadres',
@@ -162,7 +199,7 @@ export function App() {
   const matches = useMemo(() => findMatches(files, rules), [files, rules])
   const approved = matches.filter((match) => !off.has(match.id))
   const approvedFiles = new Set(approved.map((match) => match.fileIndex)).size
-  const links = files.reduce((sum, file) => sum + file.links.length, 0)
+  const linkCount = files.reduce((sum, file) => sum + file.links.length, 0)
   const preview = useMemo(() => previewOf(files, draftRule), [files, draftRule])
 
   async function take(list: FileList | null) {
@@ -188,7 +225,7 @@ export function App() {
     const failed: string[] = []
     for (const file of chosen) {
       try {
-        parsed.push(await readLinks(file))
+        parsed.push(await readDocument(file))
       } catch (cause) {
         failed.push(cause instanceof Error ? cause.message : file.name)
       }
@@ -202,14 +239,16 @@ export function App() {
     const count = parsed.reduce((sum, file) => sum + file.links.length, 0)
     if (failed.length > 0) {
       setNotice({ kind: 'error', text: failed.join(' ') })
-    } else if (count === 0) {
-      setNotice({ kind: 'warning', text: 'Geen koppelingen gevonden. Zitten er wel links in dit bestand?' })
     } else {
+      const found =
+        count === 0
+          ? 'Geen koppelingen gevonden; de app doorzoekt wel alle gewone tekst.'
+          : `${count} ${count === 1 ? 'koppeling' : 'koppelingen'} gevonden in ${parsed.length} ${
+              parsed.length === 1 ? 'bestand' : 'bestanden'
+            }. Alle tekst is doorzocht.`
       setNotice({
-        kind: 'info',
-        text: `${count} ${count === 1 ? 'koppeling' : 'koppelingen'} gevonden in ${parsed.length} ${
-          parsed.length === 1 ? 'bestand' : 'bestanden'
-        }.${rejected > 0 ? ' Bestanden met een ander formaat zijn overgeslagen.' : ''}`,
+        kind: count === 0 ? 'warning' : 'info',
+        text: `${found}${rejected > 0 ? ' Bestanden met een ander formaat zijn overgeslagen.' : ''}`,
       })
     }
   }
@@ -267,8 +306,8 @@ export function App() {
         setNotice({
           kind: 'warning',
           text: `${done} opgeslagen. ${missed} ${
-            missed === 1 ? 'koppeling is' : 'koppelingen zijn'
-          } niet aangepast; die staan nog op het oude adres.`,
+            missed === 1 ? 'wijziging is' : 'wijzigingen zijn'
+          } niet doorgevoerd; daar staat nog wat er stond.`,
         })
       } else {
         setNotice({ kind: 'success', text: `${done} opgeslagen. De originelen staan er nog.` })
@@ -285,7 +324,7 @@ export function App() {
       <nav class="steps" aria-label="Stappen">
         {[
           { id: 1, label: 'Bestanden' },
-          { id: 2, label: 'Wat is er veranderd?' },
+          { id: 2, label: 'Wat moet anders?' },
           { id: 3, label: 'Controleren' },
         ].map((item, index) => (
           <Fragment key={item.id}>
@@ -313,12 +352,13 @@ export function App() {
           <div>
             <h2>Kies je bestanden</h2>
             <p class="meta">
-              Word, PowerPoint of Excel. Klik op een bestand om de koppelingen te zien die erin staan.
+              Word, PowerPoint of Excel. Klik op een bestand om te zien wat erin staat. De app leest alle tekst, niet
+              alleen de linkjes.
             </p>
           </div>
         </div>
         <DropZone
-          hint="Zet je bestanden hier neer, of kies ze zelf. Je krijgt een kopie met nieuwe adressen; de originelen blijven staan."
+          hint="Zet je bestanden hier neer, of kies ze zelf. Je krijgt een kopie met de nieuwe tekst; de originelen blijven staan."
           label={busy ? 'Bezig…' : 'Kies bestanden'}
           accept={accept}
           multiple
@@ -400,8 +440,10 @@ export function App() {
             2
           </span>
           <div>
-            <h2>Wat is er veranderd?</h2>
-            <p class="meta">Kies de situatie die het beste past, en vul in wat er nu staat en wat het moet worden.</p>
+            <h2>Wat moet anders?</h2>
+            <p class="meta">
+              Kies wat het beste past, en vul in wat er nu staat en wat ervoor in de plaats komt.
+            </p>
           </div>
         </div>
 
@@ -466,6 +508,22 @@ export function App() {
               ))}
             </select>
           </label>
+          {draft.type === 'text' ? (
+            <>
+              <label class="check">
+                <input
+                  type="checkbox"
+                  checked={draft.ignoreCase}
+                  onChange={(event) => setDraft({ ...draft, ignoreCase: event.currentTarget.checked })}
+                />
+                Hoofdletters negeren
+              </label>
+              <p class="meta">
+                De app zoekt in alle tekst: hoofdtekst, kop- en voetteksten, notities en celtekst. Ook een woord dat
+                over twee stukjes opmaak verdeeld is, wordt gevonden.
+              </p>
+            </>
+          ) : null}
           {usesKeepRest(draftRule) ? (
             <label class="check">
               <input
@@ -544,11 +602,22 @@ export function App() {
         <div class="preview">
           <p class="meta">{preview.changed ? 'Zoals het eruit komt te zien' : 'Voorbeeld'}</p>
           <p class="url-line">
-            <span class="url-label">Was</span> <code>{preview.before}</code>
+            <span class="url-label">Was</span>{' '}
+            {draft.type === 'text' ? (
+              <span class="snippet">{preview.before}</span>
+            ) : (
+              <code>{preview.before}</code>
+            )}
           </p>
           <p class="url-line">
             <span class="url-label">Wordt</span>{' '}
-            <code>{preview.after ?? 'Vul een oud en een nieuw adres in om dit te zien.'}</code>
+            {preview.after === null ? (
+              <span class="meta">Vul in wat er nu staat en wat ervoor in de plaats komt.</span>
+            ) : draft.type === 'text' ? (
+              <span class="snippet">{preview.after}</span>
+            ) : (
+              <code>{preview.after}</code>
+            )}
           </p>
         </div>
 
@@ -588,27 +657,27 @@ export function App() {
           </span>
           <div>
             <h2>Controleer en keur goed</h2>
-            <p class="meta">Vink aan welke koppelingen je wilt aanpassen. De rest blijft staan.</p>
+            <p class="meta">Vink aan welke wijzigingen je wilt doorvoeren. De rest blijft staan.</p>
           </div>
         </div>
 
         {files.length === 0 || rules.length === 0 ? (
           <p class="meta">
-            Voeg eerst bestanden en minstens één regel toe. Daarna staan hier de koppelingen die veranderen. Je hebt nu{' '}
+            Voeg eerst bestanden en minstens één regel toe. Daarna staan hier de plekken die veranderen. Je hebt nu{' '}
             {files.length} {files.length === 1 ? 'bestand' : 'bestanden'} en {rules.length}{' '}
             {rules.length === 1 ? 'regel' : 'regels'}.
           </p>
         ) : matches.length === 0 ? (
           <p class="status warning">
-            {links === 0
-              ? 'In deze bestanden staat geen koppeling om aan te passen.'
-              : `Geen van de ${links} gevonden ${links === 1 ? 'koppeling verandert' : 'koppelingen verandert'} met deze regels. Kijk of het oude adres precies klopt.`}
+            Geen van de regels vindt iets om aan te passen
+            {linkCount === 0 ? ' in deze bestanden' : ` in de ${linkCount} gevonden koppelingen`}. Kijk of de oude
+            tekst precies zo in het document staat, met dezelfde spaties en leestekens.
           </p>
         ) : (
           <>
             <p class="meta">
               {approved.length} van {matches.length}{' '}
-              {matches.length === 1 ? 'koppeling geselecteerd' : 'koppelingen geselecteerd'}.
+              {matches.length === 1 ? 'wijziging geselecteerd' : 'wijzigingen geselecteerd'}.
             </p>
             <p class="actions">
               <button type="button" class="secondary" onClick={() => setOff(new Set())}>
@@ -637,19 +706,39 @@ export function App() {
                             <input
                               type="checkbox"
                               checked={checked}
-                              aria-label={`${match.location}: ${match.url}`}
+                              aria-label={`${match.location}: ${match.raw}`}
                               onChange={() => setOff(toggle(off, match.id, checked))}
                             />
                             <span class="where">{match.location}</span>
                           </label>
                           <p class="url-line">
-                            <code>{match.url}</code>
+                            {match.kind === 'plain' ? (
+                              <code>
+                                {match.before}
+                                <mark class="hit">{match.url}</mark>
+                                {match.after}
+                              </code>
+                            ) : (
+                              <code>{match.url}</code>
+                            )}
                           </p>
                           <p class="url-line">
                             <span class="arrow-small" aria-hidden="true">
                               →
                             </span>
-                            <code>{match.nextUrl}</code>
+                            {match.kind === 'plain' ? (
+                              <code>
+                                {match.before}
+                                {match.nextUrl ? (
+                                  <mark class="hit next">{match.nextUrl}</mark>
+                                ) : (
+                                  <span class="removed">(weggehaald)</span>
+                                )}
+                                {match.after}
+                              </code>
+                            ) : (
+                              <code>{match.nextUrl}</code>
+                            )}
                           </p>
                         </li>
                       )
@@ -681,17 +770,78 @@ export function App() {
 
 function findMatches(files: LoadedFile[], rules: Rule[]): Match[] {
   if (rules.length === 0) return []
+  const textRules = rules.filter((rule) => rule.type === 'text' && !ruleProblem(rule))
   const matches: Match[] = []
+
   files.forEach((file, fileIndex) => {
+    // Eerst de gewone tekst. Die beschrijft wat een lezer ziet, dus die gaat
+    // voor als een tekstregel en een linkregel dezelfde plek raken.
+    const taken: { part: string; paragraph: number; start: number; end: number }[] = []
+    const seen = new Set<string>()
+    for (const rule of textRules) {
+      for (const hit of textHits(file, rule.pattern, rule.ignoreCase)) {
+        if (seen.has(hit.id)) continue
+        seen.add(hit.id)
+        taken.push({
+          part: hit.part,
+          paragraph: hit.paragraph,
+          start: hit.offset,
+          end: hit.offset + hit.raw.length,
+        })
+        matches.push({
+          id: `${fileIndex}::plain::${hit.id}`,
+          kind: 'plain',
+          fileIndex,
+          part: hit.part,
+          paragraph: hit.paragraph,
+          offset: hit.offset,
+          raw: hit.raw,
+          url: hit.raw,
+          nextUrl: rule.replace,
+          location: `${hit.location}, ${hit.unit} ${hit.paragraph + 1}`,
+          before: hit.before,
+          after: hit.after,
+        })
+      }
+    }
+
     for (const link of file.links) {
+      if (link.kind === 'text' && link.paragraph !== undefined && link.offset !== undefined) {
+        const start = link.offset
+        const end = start + link.raw.length
+        const overlap = taken.some(
+          (span) =>
+            span.part === link.part && span.paragraph === link.paragraph && span.start < end && start < span.end,
+        )
+        if (overlap) continue
+      }
       const nextUrl = applyRules(link.url, rules)
-      if (nextUrl !== link.url) matches.push({ ...link, id: `${fileIndex}::${link.id}`, fileIndex, nextUrl })
+      if (nextUrl === link.url) continue
+      matches.push({
+        id: `${fileIndex}::${link.id}`,
+        kind: link.kind,
+        fileIndex,
+        part: link.part,
+        raw: link.raw,
+        url: link.url,
+        nextUrl,
+        location: link.location,
+      })
     }
   })
   return matches
 }
 
 function previewOf(files: LoadedFile[], rule: Rule) {
+  if (rule.type === 'text') {
+    const hit = files.flatMap((file) => textHits(file, rule.pattern, rule.ignoreCase))[0]
+    if (!hit) return { before: 'De oude tekst staat hier nog niet in de bestanden.', after: null, changed: false }
+    return {
+      before: `${hit.before}${hit.raw}${hit.after}`,
+      after: `${hit.before}${rule.replace}${hit.after}`,
+      changed: true,
+    }
+  }
   const all = files.flatMap((file) => file.links)
   const before = all[0]?.url ?? 'https://wiki.oude-intranet.nl/aanpak/werkwijze'
   const after = applyRule(before, rule)
@@ -704,12 +854,27 @@ function previewOf(files: LoadedFile[], rule: Rule) {
   return { before, after: null, changed: false }
 }
 
-function dedupeChanges(list: Match[]) {
+function dedupeChanges(list: Match[]): Change[] {
   const seen = new Set<string>()
   return list
-    .map((match) => ({ kind: match.kind, part: match.part, raw: match.raw, nextUrl: match.nextUrl }))
+    .map((match): Change => {
+      if (match.kind === 'hyperlink') {
+        return { kind: 'hyperlink', part: match.part, raw: match.raw, nextUrl: match.nextUrl }
+      }
+      return {
+        kind: match.kind,
+        part: match.part,
+        paragraph: match.paragraph ?? 0,
+        offset: match.offset ?? 0,
+        raw: match.raw,
+        nextUrl: match.nextUrl,
+      }
+    })
     .filter((change) => {
-      const key = `${change.kind}::${change.part}::${change.raw}::${change.nextUrl}`
+      const key =
+        change.kind === 'hyperlink'
+          ? `${change.kind}::${change.part}::${change.raw}::${change.nextUrl}`
+          : `${change.kind}::${change.part}::${change.paragraph}::${change.offset}::${change.raw}`
       if (seen.has(key)) return false
       seen.add(key)
       return true

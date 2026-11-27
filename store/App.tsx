@@ -4,6 +4,7 @@ import site from '../site.json'
 import hashes from 'virtual:integrity'
 import sizes from 'virtual:sizes'
 import { AppSettings } from '@shared/AppSettings'
+import { BrandHeader } from '@shared/BrandHeader'
 import { StoreFooter } from '@shared/StoreFooter'
 import { CardArt, cardArtKind, tagArt } from './CardArt'
 import { DownloadDialog } from './DownloadDialog'
@@ -167,198 +168,201 @@ export function App() {
   }
 
   return (
-    <main class="page">
-      <header class="page-header">
-        <h1>{site.name}</h1>
-        <p class="actions download-open">
-          <button type="button" class="secondary" aria-haspopup="dialog" onClick={() => setDownloadOpen(true)}>
-            Download alle apps
-          </button>
-        </p>
-      </header>
-      <DownloadDialog
-        open={downloadOpen}
-        apps={apps}
-        completeZip={storePick === null}
-        onClose={() => setDownloadOpen(false)}
-      />
-      <div class="tabs" role="tablist" aria-label={site.name}>
-        {tabs.map((item) => (
-          <button
-            id={`tab-${item.id}`}
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            aria-controls={`panel-${item.id}`}
-            tabindex={tab === item.id ? 0 : -1}
-            onClick={() => setTab(item.id)}
-            onKeyDown={onTabKey}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-      <div id="panel-apps" class="tab-panel" role="tabpanel" aria-labelledby="tab-apps" hidden={tab !== 'apps'}>
-        {apps.length === 0 ? (
-          <p>Nog geen apps.</p>
-        ) : (
-          <>
-            <div class="toolbar">
-              <label class="field search">
-                Zoeken
-                <input
-                  type="search"
-                  value={query}
-                  placeholder="Naam, omschrijving of tag"
-                  onInput={(event) => setQuery(event.currentTarget.value)}
-                />
-              </label>
-              {tags.length > 0 ? <TagPicker tags={tags} selected={selected} onToggle={toggleTag} /> : null}
-              <p class="app-count">{countLabel(visible.length, apps.length)}</p>
-              <div class="view-switch" role="group" aria-label="Weergave">
-                <button
-                  type="button"
-                  class="view-toggle"
-                  aria-pressed={view === 'cards'}
-                  aria-label="Kaarten"
-                  onClick={() => chooseView('cards')}
-                >
-                  <svg viewBox="0 0 16 16" aria-hidden="true">
-                    <rect x="2.25" y="2.25" width="11.5" height="11.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  class="view-toggle"
-                  aria-pressed={view === 'list'}
-                  aria-label="Lijst"
-                  onClick={() => chooseView('list')}
-                >
-                  <svg viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="M2 3.5h12M2 8h12M2 12.5h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                  </svg>
-                </button>
+    <>
+      <BrandHeader />
+      <main class="page">
+        <header class="page-header">
+          <h1>{site.name}</h1>
+          <p class="actions download-open">
+            <button type="button" class="secondary" aria-haspopup="dialog" onClick={() => setDownloadOpen(true)}>
+              Download alle apps
+            </button>
+          </p>
+        </header>
+        <DownloadDialog
+          open={downloadOpen}
+          apps={apps}
+          completeZip={storePick === null}
+          onClose={() => setDownloadOpen(false)}
+        />
+        <div class="tabs" role="tablist" aria-label={site.name}>
+          {tabs.map((item) => (
+            <button
+              id={`tab-${item.id}`}
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              aria-controls={`panel-${item.id}`}
+              tabindex={tab === item.id ? 0 : -1}
+              onClick={() => setTab(item.id)}
+              onKeyDown={onTabKey}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div id="panel-apps" class="tab-panel" role="tabpanel" aria-labelledby="tab-apps" hidden={tab !== 'apps'}>
+          {apps.length === 0 ? (
+            <p>Nog geen apps.</p>
+          ) : (
+            <>
+              <div class="toolbar">
+                <label class="field search">
+                  Zoeken
+                  <input
+                    type="search"
+                    value={query}
+                    placeholder="Naam, omschrijving of tag"
+                    onInput={(event) => setQuery(event.currentTarget.value)}
+                  />
+                </label>
+                {tags.length > 0 ? <TagPicker tags={tags} selected={selected} onToggle={toggleTag} /> : null}
+                <p class="app-count">{countLabel(visible.length, apps.length)}</p>
+                <div class="view-switch" role="group" aria-label="Weergave">
+                  <button
+                    type="button"
+                    class="view-toggle"
+                    aria-pressed={view === 'cards'}
+                    aria-label="Kaarten"
+                    onClick={() => chooseView('cards')}
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <rect x="2.25" y="2.25" width="11.5" height="11.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="view-toggle"
+                    aria-pressed={view === 'list'}
+                    aria-label="Lijst"
+                    onClick={() => chooseView('list')}
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M2 3.5h12M2 8h12M2 12.5h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                    </svg>
+                  </button>
+                </div>
               </div>
-            </div>
-            {visible.length === 0 ? (
-              <div class="empty-search">
-                <p>
-                  Geen apps gevonden
-                  {trimmedQuery ? ` voor “${trimmedQuery}”` : ''}
-                  {selected.length > 0 ? ` met de tags ${selected.join(', ')}` : ''}.
-                </p>
-                {ideaPage ? (
+              {visible.length === 0 ? (
+                <div class="empty-search">
                   <p>
-                    Mis je een app die hier zou moeten staan?{' '}
-                    <button type="button" class="link-button" onClick={suggestIdea}>
-                      Stel een idee voor
-                    </button>
-                    .
+                    Geen apps gevonden
+                    {trimmedQuery ? ` voor “${trimmedQuery}”` : ''}
+                    {selected.length > 0 ? ` met de tags ${selected.join(', ')}` : ''}.
                   </p>
-                ) : null}
-                {hasFilters ? (
-                  <p>
-                    Of{' '}
-                    <button type="button" class="link-button" onClick={clearFilters}>
-                      {clearLabel}
-                    </button>{' '}
-                    om alles weer te zien.
-                  </p>
-                ) : null}
-              </div>
-            ) : view === 'cards' ? (
-              <ul class="cards">
-                {visible.map((app) => {
-                  return (
-                    <li class="card" key={app.slug}>
-                      <CardArt kind={cardArtKind(app)} />
-                      <div class="card-body">
-                        <h2>
-                          <a class="app-title-link" href={appHref(app)}>
-                            {app.title}
-                          </a>
-                        </h2>
+                  {ideaPage ? (
+                    <p>
+                      Mis je een app die hier zou moeten staan?{' '}
+                      <button type="button" class="link-button" onClick={suggestIdea}>
+                        Stel een idee voor
+                      </button>
+                      .
+                    </p>
+                  ) : null}
+                  {hasFilters ? (
+                    <p>
+                      Of{' '}
+                      <button type="button" class="link-button" onClick={clearFilters}>
+                        {clearLabel}
+                      </button>{' '}
+                      om alles weer te zien.
+                    </p>
+                  ) : null}
+                </div>
+              ) : view === 'cards' ? (
+                <ul class="cards">
+                  {visible.map((app) => {
+                    return (
+                      <li class="card" key={app.slug}>
+                        <CardArt kind={cardArtKind(app)} />
+                        <div class="card-body">
+                          <h2>
+                            <a class="app-title-link" href={appHref(app)}>
+                              {app.title}
+                            </a>
+                          </h2>
+                          <p>{app.description}</p>
+                        </div>
+                        <div class="card-footer">
+                          <AppActions app={app} compact />
+                          <div class="card-footer-info">
+                            <AppTags app={app} selected={selected} onToggle={toggleTag} />
+                            {metaLine(app) ? <p class="card-meta">{metaLine(app)}</p> : null}
+                          </div>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <ul class="app-list">
+                  {visible.map((app) => (
+                    <li key={app.slug}>
+                      <CardArt
+                        kind={cardArtKind(app)}
+                        viewBox="158 6 136 68.8"
+                        preserveAspectRatio="xMidYMid meet"
+                      />
+                      <div class="list-main">
+                        <div class="card-top">
+                          <h2>
+                            <a class="app-title-link" href={appHref(app)}>
+                              {app.title}
+                            </a>
+                            {versionLine(app) ? <span class="version">{versionLine(app)}</span> : null}
+                          </h2>
+                          <div class="list-meta">
+                            <AppTags app={app} selected={selected} onToggle={toggleTag} />
+                            {sizeLine(app) ? <p class="version">{sizeLine(app)}</p> : null}
+                          </div>
+                        </div>
                         <p>{app.description}</p>
                       </div>
-                      <div class="card-footer">
-                        <AppActions app={app} compact />
-                        <div class="card-footer-info">
-                          <AppTags app={app} selected={selected} onToggle={toggleTag} />
-                          {metaLine(app) ? <p class="card-meta">{metaLine(app)}</p> : null}
-                        </div>
-                      </div>
+                      <AppActions app={app} />
                     </li>
-                  )
-                })}
-              </ul>
-            ) : (
-              <ul class="app-list">
-                {visible.map((app) => (
-                  <li key={app.slug}>
-                    <CardArt
-                      kind={cardArtKind(app)}
-                      viewBox="158 6 136 68.8"
-                      preserveAspectRatio="xMidYMid meet"
-                    />
-                    <div class="list-main">
-                      <div class="card-top">
-                        <h2>
-                          <a class="app-title-link" href={appHref(app)}>
-                            {app.title}
-                          </a>
-                          {versionLine(app) ? <span class="version">{versionLine(app)}</span> : null}
-                        </h2>
-                        <div class="list-meta">
-                          <AppTags app={app} selected={selected} onToggle={toggleTag} />
-                          {sizeLine(app) ? <p class="version">{sizeLine(app)}</p> : null}
-                        </div>
-                      </div>
-                      <p>{app.description}</p>
-                    </div>
-                    <AppActions app={app} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </div>
-      {/* De apps-pagina staat hierboven en hoort bij de state van deze pagina.
-          De overige panelen komen uit `site.json`, in dezelfde volgorde als de
-          balk. `kind: 'idea'` is het formulier; elk ander paneel is tekst met
-          een kop, alinea's en eventueel de vingerafdrukken uit de build. */}
-      {pages
-        .filter((page) => page.kind !== 'apps')
-        .map((page) => (
-          <div
-            id={`panel-${page.id}`}
-            key={page.id}
-            class="tab-panel"
-            role="tabpanel"
-            aria-labelledby={`tab-${page.id}`}
-            hidden={tab !== page.id}
-          >
-            {page.kind === 'idea' ? (
-              <IdeaForm repo={site.github} seed={ideaSeed} />
-            ) : (
-              <section class={`panel ${page.id}`}>
-                <h2>{page.heading}</h2>
-                {(page.paragraphs ?? []).map((text, index) => (
-                  <p key={`${page.id}-${index}`}>{text}</p>
-                ))}
-                {page.digests ? <Digests apps={apps} /> : null}
-              </section>
-            )}
-          </div>
-        ))}
-      {/* Dezelfde voettekst als onder elke app, zodat een losse app en de
-          winkel waar hij vandaan komt hetzelfde slot hebben. Hier hangt hij
-          onder de winkel zelf, dus zonder "deze app"; hij staat binnen `main`
-          en daardoor op dezelfde breedte als de rest van de pagina. */}
-      <StoreFooter subject="store" />
-      <AppSettings />
-    </main>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+        {/* De apps-pagina staat hierboven en hoort bij de state van deze pagina.
+            De overige panelen komen uit `site.json`, in dezelfde volgorde als de
+            balk. `kind: 'idea'` is het formulier; elk ander paneel is tekst met
+            een kop, alinea's en eventueel de vingerafdrukken uit de build. */}
+        {pages
+          .filter((page) => page.kind !== 'apps')
+          .map((page) => (
+            <div
+              id={`panel-${page.id}`}
+              key={page.id}
+              class="tab-panel"
+              role="tabpanel"
+              aria-labelledby={`tab-${page.id}`}
+              hidden={tab !== page.id}
+            >
+              {page.kind === 'idea' ? (
+                <IdeaForm repo={site.github} seed={ideaSeed} />
+              ) : (
+                <section class={`panel ${page.id}`}>
+                  <h2>{page.heading}</h2>
+                  {(page.paragraphs ?? []).map((text, index) => (
+                    <p key={`${page.id}-${index}`}>{text}</p>
+                  ))}
+                  {page.digests ? <Digests apps={apps} /> : null}
+                </section>
+              )}
+            </div>
+          ))}
+        {/* Dezelfde voettekst als onder elke app, zodat een losse app en de
+            winkel waar hij vandaan komt hetzelfde slot hebben. Hier hangt hij
+            onder de winkel zelf, dus zonder "deze app"; hij staat binnen `main`
+            en daardoor op dezelfde breedte als de rest van de pagina. */}
+        <StoreFooter subject="store" />
+        <AppSettings />
+      </main>
+    </>
   )
 }
 

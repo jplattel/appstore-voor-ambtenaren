@@ -1,0 +1,134 @@
+/* De lijst met grafieken: elke grafiek is een kaart met het beeld boven en de
+   knoppen eronder, zodat je per grafiek kunt kiezen wat je opslaat. */
+.chart-list {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chart-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--panel);
+}
+
+/* Een grafiek is een vel papier: dat vlak houdt zijn eigen kleur, ook in het
+   donkere thema, zodat de afbeelding laat zien wat je straks opslaat. */
+.chart-frame {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--line);
+  background: #e7e5e4;
+}
+
+.chart-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.25rem;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(28 25 23 / 16%);
+}
+
+.chart-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0.85rem;
+}
+
+.chart-foot strong {
+  display: block;
+}
+
+.chart-foot .meta {
+  margin: 0.15rem 0 0;
+}
+
+.chart-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.chart-actions button {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.9rem;
+}
+
+.chart-missing {
+  padding: 0.85rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.chart-missing p {
+  margin: 0.25rem 0 0;
+}
+
+.choices {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.choices button {
+  text-align: left;
+}
+
+.choices-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.choices-row button {
+  text-align: center;
+}
+
+.choice-hint {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+/* De afbeeldingen die al in het bestand zaten, in dezelfde vorm als bij PDF naar
+   afbeeldingen: een rij thumbnails met een opslagknop per stuk. */
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thumbs figure {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.thumbs img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 9rem;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.thumbs figcaption {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}

@@ -17,25 +17,55 @@ export type FoundLink = {
   part: string
   /** Alleen bij een hyperlink: de relatie in het .rels-bestand. */
   relId?: string
+  /** Alleen bij tekst: de alinea waarin het adres staat, en de plek erin. */
+  paragraph?: number
+  offset?: number
+}
+
+/**
+ * De tekst van één onderdeel, in alinea's. `paragraphs` is dezelfde indeling die
+ * het herschrijven gebruikt, zodat een gevonden plek later op precies dezelfde
+ * plaats terug te vinden is: alinea plus tekenpositie.
+ */
+export type TextPart = {
+  part: string
+  location: string
+  unit: 'alinea' | 'cel'
+  paragraphs: string[]
 }
 
 export type LoadedFile = {
   file: File
   kind: OfficeKind
   links: FoundLink[]
+  texts: TextPart[]
 }
 
-export type Change = {
-  kind: LinkKind
-  part: string
-  raw: string
-  nextUrl: string
-}
+export type Change =
+  | { kind: 'hyperlink'; part: string; raw: string; nextUrl: string }
+  | { kind: 'text'; part: string; paragraph: number; offset: number; raw: string; nextUrl: string }
+  | { kind: 'plain'; part: string; paragraph: number; offset: number; raw: string; nextUrl: string }
+
+type TextChange = Extract<Change, { kind: 'text' | 'plain' }>
 
 export type RewriteResult = {
   blob: Blob
   replaced: number
   missed: number
+}
+
+/** Eén plek waar een gezochte tekst staat. */
+export type TextHit = {
+  id: string
+  part: string
+  paragraph: number
+  offset: number
+  raw: string
+  location: string
+  unit: 'alinea' | 'cel'
+  /** Een stukje tekst vóór en na de vondst, voor het voorbeeld. */
+  before: string
+  after: string
 }
 
 export const maxBytes = 40 * 1024 * 1024
@@ -64,7 +94,7 @@ export function kindOf(file: File): OfficeKind | null {
   return null
 }
 
-export async function readLinks(file: File): Promise<LoadedFile> {
+export async function readDocument(file: File): Promise<LoadedFile> {
   const kind = kindOf(file)
   if (!kind) throw new Error(`${file.name} is geen Word-, PowerPoint- of Excel-bestand.`)
   if (file.size > maxBytes) throw new Error(`${file.name} is groter dan 40 MB.`)
@@ -77,6 +107,7 @@ export async function readLinks(file: File): Promise<LoadedFile> {
   }
 
   const links: FoundLink[] = []
+  const texts: TextPart[] = []
   const sheetNames = await readSheetNames(zip, kind)
 
   for (const part of Object.keys(zip.files).sort()) {
@@ -89,11 +120,52 @@ export async function readLinks(file: File): Promise<LoadedFile> {
   for (const part of Object.keys(zip.files).sort()) {
     if (!isTextPart(part, kind)) continue
     const xml = await zip.files[part].async('string')
-    const found = textUrlsIn(part, xml, kind, sheetNames)
-    links.push(...found)
+    const location = locationOf(part, kind, sheetNames)
+    // Voor Excel is een stuk tekst geen alinea maar een cel.
+    const unit: TextPart['unit'] = kind === 'xlsx' && !/comments/i.test(part) ? 'cel' : 'alinea'
+    const groups = textGroupsOf(xml)
+    texts.push({ part, location, unit, paragraphs: groups.map((group) => group.text) })
+    links.push(...textUrlsIn(part, location, groups))
   }
 
-  return { file, kind, links: dedupe(links) }
+  return { file, kind, links: dedupeLinks(links), texts }
+}
+
+/**
+ * Alle plekken waar `needle` in de tekst staat. De zoektocht gaat over de
+ * alineatekst zoals de lezer hem ziet, dus ook over een woord dat het bestand
+ * in twee stukjes opmaak heeft geknipt.
+ */
+export function textHits(file: LoadedFile, needle: string, ignoreCase = false): TextHit[] {
+  if (!needle) return []
+  const hits: TextHit[] = []
+  const wanted = ignoreCase ? needle.toLowerCase() : needle
+  for (const part of file.texts) {
+    part.paragraphs.forEach((text, paragraph) => {
+      const haystack = ignoreCase ? text.toLowerCase() : text
+      let from = 0
+      while (from <= haystack.length) {
+        const index = haystack.indexOf(wanted, from)
+        if (index === -1) break
+        const raw = text.slice(index, index + needle.length)
+        const before = text.slice(Math.max(0, index - 28), index)
+        const after = text.slice(index + needle.length, index + needle.length + 28)
+        hits.push({
+          id: `${part.part}::${paragraph}::${index}::${raw}`,
+          part: part.part,
+          paragraph,
+          offset: index,
+          raw,
+          location: part.location,
+          unit: part.unit,
+          before: (index > 28 ? '…' : '') + before,
+          after: after + (index + needle.length + 28 < text.length ? '…' : ''),
+        })
+        from = index + Math.max(1, needle.length)
+      }
+    })
+  }
+  return hits
 }
 
 export async function rewrite(file: File, changes: readonly Change[]): Promise<RewriteResult> {
@@ -115,19 +187,23 @@ export async function rewrite(file: File, changes: readonly Change[]): Promise<R
       continue
     }
     let xml = await entry.async('string')
+
     for (const change of list) {
-      if (change.kind === 'hyperlink') {
-        const result = replaceTarget(xml, change.raw, change.nextUrl)
-        xml = result.xml
-        replaced += result.count
-        if (result.count === 0) missed += 1
-        continue
-      }
-      const result = replaceTextInPart(xml, change.raw, change.nextUrl)
+      if (change.kind !== 'hyperlink') continue
+      const result = replaceTarget(xml, change.raw, change.nextUrl)
       xml = result.xml
       replaced += result.count
       if (result.count === 0) missed += 1
     }
+
+    const textChanges = list.filter((change): change is TextChange => change.kind !== 'hyperlink')
+    if (textChanges.length > 0) {
+      const result = applyTextChanges(xml, textChanges)
+      xml = result.xml
+      replaced += result.replaced
+      missed += result.missed
+    }
+
     zip.file(part, xml)
   }
 
@@ -174,30 +250,27 @@ function hyperlinksIn(part: string, xml: string, kind: OfficeKind, sheetNames: M
   return found
 }
 
-function textUrlsIn(part: string, xml: string, kind: OfficeKind, sheetNames: Map<string, string>): FoundLink[] {
-  const location = locationOf(part, kind, sheetNames)
+function textUrlsIn(part: string, location: string, groups: readonly TextGroup[]): FoundLink[] {
   const found: FoundLink[] = []
-  const seen = new Set<string>()
-  const nodes = /<(w:t|a:t|t)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi
-  let match: RegExpExecArray | null
-  while ((match = nodes.exec(xml)) !== null) {
-    const text = decodeXml(match[2])
-    const urls = text.match(urlPattern)
-    if (!urls) continue
-    for (const raw of urls) {
-      const url = raw.replace(/[.,;:)\]]+$/, '')
-      if (seen.has(url)) continue
-      seen.add(url)
+  groups.forEach((group, paragraph) => {
+    if (!group.text) return
+    const pattern = new RegExp(urlPattern.source, 'gi')
+    let match: RegExpExecArray | null
+    while ((match = pattern.exec(group.text)) !== null) {
+      const raw = match[0].replace(/[.,;:)\]]+$/, '')
+      if (!raw) continue
       found.push({
-        id: `${part}::text::${url}`,
+        id: `${part}::${paragraph}::${match.index}::${raw}`,
         kind: 'text',
-        url,
-        raw: url,
+        url: raw,
+        raw,
         location,
         part,
+        paragraph,
+        offset: match.index,
       })
     }
-  }
+  })
   return found
 }
 
@@ -268,6 +341,59 @@ function locationOf(part: string, kind: OfficeKind, sheetNames: Map<string, stri
   return file.replace(/\.xml$/i, '')
 }
 
+// ─── Tekstgroepen ────────────────────────────────────────────────────────────
+
+/** Eén `<t>`-knoop in het xml, met de plek van zijn opening en sluiting. */
+type TextNode = {
+  openStart: number
+  openEnd: number
+  closeStart: number
+  closeEnd: number
+  text: string
+}
+
+/** Een alinea (of cel) met de knopen waaruit zijn tekst bestaat. */
+type TextGroup = {
+  text: string
+  nodes: TextNode[]
+}
+
+/* De tekst van Word, PowerPoint en Excel zit in `<w:t>`, `<a:t>` of `<t>`.
+   Een alinea is de grens: tekst uit twee alinea's mag nooit aan elkaar geplakt
+   worden, want dan zou een zoekterm over de grens heen kunnen vallen. */
+const nodePattern = /<(w:t|a:t|t)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi
+const boundaryPattern = /<(?:\/?)(?:w:p|a:p|si|is|text)(?=[\s>/])/i
+
+function textGroupsOf(xml: string): TextGroup[] {
+  const groups: TextGroup[] = []
+  let nodes: TextNode[] = []
+  let lastEnd = -1
+
+  const flush = () => {
+    if (nodes.length === 0) return
+    groups.push({ text: nodes.map((node) => node.text).join(''), nodes })
+    nodes = []
+  }
+
+  const pattern = new RegExp(nodePattern.source, 'gi')
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(xml)) !== null) {
+    if (lastEnd >= 0 && boundaryPattern.test(xml.slice(lastEnd, match.index))) flush()
+    const openEnd = match.index + match[0].indexOf('>') + 1
+    const closeEnd = match.index + match[0].length
+    nodes.push({
+      openStart: match.index,
+      openEnd,
+      closeStart: closeEnd - `</${match[1]}>`.length,
+      closeEnd,
+      text: decodeXml(match[2]),
+    })
+    lastEnd = closeEnd
+  }
+  flush()
+  return groups
+}
+
 // ─── Herschrijven ────────────────────────────────────────────────────────────
 
 function replaceTarget(xml: string, target: string, nextUrl: string) {
@@ -283,17 +409,89 @@ function replaceTarget(xml: string, target: string, nextUrl: string) {
   return { xml: updated, count }
 }
 
-function replaceTextInPart(xml: string, raw: string, nextUrl: string) {
-  const lookup = [escapeXmlText(raw), escapeXmlAttr(raw)]
-  const replacement = escapeXmlText(nextUrl)
-  let count = 0
-  let next = xml
-  for (const needle of lookup) {
-    if (!needle || !next.includes(needle)) continue
-    count += next.split(needle).length - 1
-    next = next.split(needle).join(replacement)
+/**
+ * Past de wijzigingen per alinea toe. Het xml wordt van achteren naar voren
+ * herschreven: een wijziging achterin verandert de posities vóór hem niet, dus
+ * de tekenposities uit het lezen blijven kloppen. Een gezochte tekst die over
+ * twee stukjes opmaak verdeeld is, wordt in het eerste stukje vervangen en uit
+ * de volgende stukjes weggehaald.
+ */
+function applyTextChanges(xml: string, changes: readonly TextChange[]) {
+  const groups = textGroupsOf(xml)
+  const byParagraph = new Map<number, TextChange[]>()
+  let missed = 0
+  for (const change of changes) {
+    const list = byParagraph.get(change.paragraph) ?? []
+    list.push(change)
+    byParagraph.set(change.paragraph, list)
   }
-  return { xml: next, count }
+
+  let next = xml
+  let replaced = 0
+  const paragraphs = [...byParagraph.keys()].sort((left, right) => right - left)
+  for (const index of paragraphs) {
+    const group = groups[index]
+    const list = byParagraph.get(index) ?? []
+    if (!group) {
+      missed += list.length
+      continue
+    }
+    const result = applyInGroup(next, group, list)
+    next = result.xml
+    replaced += result.replaced
+    missed += result.missed
+  }
+  return { xml: next, replaced, missed }
+}
+
+function applyInGroup(xml: string, group: TextGroup, changes: readonly TextChange[]) {
+  const texts = group.nodes.map((node) => node.text)
+  const starts: number[] = []
+  let total = 0
+  for (const text of texts) {
+    starts.push(total)
+    total += text.length
+  }
+
+  let replaced = 0
+  let missed = 0
+  const ordered = [...changes].sort((left, right) => right.offset - left.offset)
+  for (const change of ordered) {
+    const current = texts.join('')
+    if (current.slice(change.offset, change.offset + change.raw.length) !== change.raw) {
+      missed += 1
+      continue
+    }
+    const start = change.offset
+    const end = start + change.raw.length
+    let placed = false
+    for (let index = 0; index < texts.length; index++) {
+      const nodeStart = starts[index]
+      const nodeEnd = nodeStart + texts[index].length
+      if (nodeEnd <= start || nodeStart >= end) continue
+      const from = Math.max(start, nodeStart) - nodeStart
+      const to = Math.min(end, nodeEnd) - nodeStart
+      texts[index] = texts[index].slice(0, from) + (placed ? '' : change.nextUrl) + texts[index].slice(to)
+      placed = true
+    }
+    if (placed) replaced += 1
+    else missed += 1
+  }
+
+  if (replaced === 0) return { xml, replaced, missed }
+
+  let next = xml
+  for (let index = group.nodes.length - 1; index >= 0; index--) {
+    const node = group.nodes[index]
+    if (texts[index] === node.text) continue
+    let open = next.slice(node.openStart, node.openEnd)
+    // Een spatie aan de rand valt weg als het bestand hem niet wil bewaren.
+    if ((/^\s/.test(texts[index]) || /\s$/.test(texts[index])) && !/xml:space=/.test(open)) {
+      open = open.replace(/>$/, ' xml:space="preserve">')
+    }
+    next = next.slice(0, node.openStart) + open + escapeXmlText(texts[index]) + next.slice(node.closeStart)
+  }
+  return { xml: next, replaced, missed }
 }
 
 // ─── Hulpjes ─────────────────────────────────────────────────────────────────
@@ -322,10 +520,13 @@ function escapeXmlText(value: string) {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-function dedupe(links: FoundLink[]) {
+/* Een koppeling staat één keer in het relatiebestand, ook als meerdere stukken
+   tekst naar hetzelfde adres wijzen. Tekstvondsten blijven allemaal staan: die
+   zijn per plek verschillend. */
+function dedupeLinks(links: FoundLink[]) {
   const seen = new Set<string>()
   return links.filter((link) => {
-    const key = `${link.kind}::${link.part}::${link.raw}`
+    const key = link.kind === 'hyperlink' ? `hyperlink::${link.part}::${link.raw}` : link.id
     if (seen.has(key)) return false
     seen.add(key)
     return true

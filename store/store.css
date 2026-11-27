@@ -1,10 +1,12 @@
+/* De tabbalk lijkt op de pillennavigatie van de site: losse knoppen op een
+   lichte ondergrond, met het gekozen tabblad in het merkkleurig blauw. De
+   balk blijft horizontaal schuifbaar op een telefoon. */
 .tabs {
   display: flex;
-  gap: 0.25rem;
+  gap: 0.4rem;
   margin: 1.5rem 0 0;
+  padding: 0.25rem 0 0.75rem;
   border-bottom: 1px solid var(--line);
-  /* Op een telefoon passen de vijf tabs niet naast elkaar. Ze schuiven dan
-     opzij in plaats van de hele pagina breder te maken. */
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
@@ -13,31 +15,30 @@
 .tabs button {
   flex: 0 0 auto;
   margin: 0;
-  padding: 0.45rem 0.9rem;
-  border: 1px solid transparent;
-  border-radius: 0.5rem 0.5rem 0 0;
-  color: var(--muted);
-  background: transparent;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 0.85rem;
   font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .tabs button:hover {
-  color: var(--ink);
-  background: transparent;
+  color: var(--accent);
+  background: var(--info-bg);
 }
 
 .tabs button[aria-selected='true'] {
-  border-color: var(--line);
-  /* De onderrand in de kleur van het paneel dekt de lijn van de tabbalk af,
-     zodat de gekozen tab open lijkt. */
-  border-bottom-color: var(--panel);
-  color: var(--ink);
-  background: var(--panel);
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 
 .tabs button[aria-selected='true']:hover {
-  background: var(--panel);
+  background: var(--accent-hover);
 }
 
 .tab-panel {
@@ -75,7 +76,7 @@
   overflow: auto;
   padding: 1.25rem;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   color: var(--ink);
   background: var(--panel);
 }
@@ -263,7 +264,7 @@ fieldset.pick {
   flex: none;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border-radius: 999px;
   background: var(--panel);
 }
 
@@ -315,9 +316,9 @@ button.tag-toggle {
   justify-content: space-between;
   gap: 0.75rem;
   width: 100%;
-  padding: 0.55rem 0.7rem;
+  padding: 0.55rem 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border-radius: 999px;
   color: var(--ink);
   background: var(--panel);
   font-weight: 400;
@@ -427,37 +428,44 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   background: var(--accent-hover);
 }
 
+/* De tekeningen en de tags nemen de kleuren van de huisstijl: het blauw van het
+   logo, de pruiminkt, het oranje en de lila van de Middel-tekeningen, met een
+   lavendelgrijs voor de apps zonder tag. De waarden zijn één stap dieper dan
+   het origineel, zodat de tekst van een tag op zijn eigen lichte vlak boven
+   4,5:1 blijft; de tint achter de tekening is die kleur op 12% van het papier
+   en komt daarmee dicht bij `--info-bg`.
+
+   De reeks is bewust smaller dan een regenboog: blauw, lila, oranje en pruim
+   zijn de vier hoeken van het merk, en navy en lavendelgrijs zijn hun buren.
+   Zo leest een rij kaarten als één familie. */
 [data-art='document'] {
-  --art: #154273;
-  --art-hover: #0f3156;
+  --art: #3358cf;
+  --art-hover: #2848b0;
 }
 
 [data-art='image'] {
-  --art: #0c5c52;
-  --art-hover: #09443d;
+  --art: #6f4bbd;
+  --art-hover: #5c3d9f;
 }
 
 [data-art='pdf'] {
-  --art: #8b3328;
-  --art-hover: #6e271e;
+  --art: #a53e1a;
+  --art-hover: #873116;
 }
 
 [data-art='files'] {
-  --art: #7a4e0c;
-  --art-hover: #5e3b09;
+  --art: #4b3a70;
+  --art-hover: #392c57;
 }
 
-/* Mos voor post. De andere vijf zitten op blauw, teal, baksteen, amber en
-   pruim; dit is de open plek in de reeks, zodat een envelop op een rij kaarten
-   niet met een van hen te verwarren is. */
 [data-art='mail'] {
-  --art: #4c5a24;
-  --art-hover: #3a461b;
+  --art: #24408f;
+  --art-hover: #1b316d;
 }
 
 [data-art='default'] {
-  --art: #5a4570;
-  --art-hover: #46385a;
+  --art: #665f7a;
+  --art-hover: #514b63;
 }
 
 .tag[data-art] {
@@ -556,17 +564,15 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   text-underline-offset: 0.18em;
 }
 
-/* De twee acties zitten in één groep: ze delen de rand, de tussenrand valt weg
-   en alleen de buitenste hoeken zijn afgerond, zodat ze als één bediening
-   lezen. Beide helften hebben dezelfde rustige stijl: twee gevulde blokken
-   naast elkaar maken van de kleine symbolen twee zware vlakken (--accent wordt
-   in het donkere thema juist licht), terwijl de groep zo past bij de tags en
-   de weergaveschakelaar. Geen `overflow: hidden`, want dan zou de focusring
-   van een knop wegvallen. */
+/* De twee acties staan naast elkaar als twee losse pillen met een kier
+   ertussen, net als de knoppen en de navigatie op de site. Eerder deelden ze
+   een rand en droeg alleen de buitenkant een afronding; met een halve pil
+   links en een halve pil rechts werd de vorm onduidelijk. Twee hele pillen
+   zijn in één oogopslag twee knoppen. */
 .app-actions {
   flex-wrap: nowrap;
   align-items: center;
-  gap: 0;
+  gap: 0.4rem;
 }
 
 .app-actions .button,
@@ -577,7 +583,7 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   gap: 0.4rem;
   box-sizing: border-box;
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: 999px;
   color: var(--ink);
   background: var(--panel);
 }
@@ -587,21 +593,6 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   border-color: var(--secondary);
   color: var(--ink);
   background: var(--paper);
-}
-
-.app-actions .button:first-child {
-  border-top-left-radius: 0.5rem;
-  border-bottom-left-radius: 0.5rem;
-}
-
-.app-actions .button:last-child {
-  border-top-right-radius: 0.5rem;
-  border-bottom-right-radius: 0.5rem;
-}
-
-/* Eén rand tussen de twee helften, geen dubbele lijn en geen kier. */
-.app-actions .button + .button {
-  border-left: 0;
 }
 
 /* De ring van het toetsenbord moet boven de buurknop blijven liggen, anders
@@ -622,10 +613,8 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   stroke-linejoin: round;
 }
 
-/* In de kaartvoettekst zijn het vierkante knoppen met alleen het symbool; het
-   woord zit in `aria-label` en `title`. Ruim boven de 2.25rem van een duim.
-   Ze staan daar naast elkaar, net als in de lijst op een breed scherm, zodat
-   de groep overal dezelfde vorm heeft: een rij van twee. */
+/* In de kaartvoettekst zijn het ronde knoppen met alleen het symbool; het
+   woord zit in `aria-label` en `title`. Ruim boven de 2.25rem van een duim. */
 .app-actions--compact {
   flex: none;
 }
@@ -669,7 +658,7 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   overflow: hidden;
   list-style: none;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   background: var(--panel);
 }
 
@@ -720,32 +709,12 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
 
 /* In de lijst staan de twee acties onder elkaar in plaats van ernaast: de
    rij is daar hoog genoeg en de groep wordt zo een smalle kolom van twee
-   knoppen, die niet met de titel en de tags om de breedte hoeft te vechten.
-   Gestapeld draait de groep een kwartslag: alleen de bovenste en de onderste
-   hoeken zijn afgerond, en de gedeelde rand loopt horizontaal tussen de twee
-   knoppen in plaats van verticaal. */
+   pillen, die niet met de titel en de tags om de breedte hoeft te vechten.
+   Ook gestapeld blijven het twee losse pillen met een kier ertussen. */
 .app-list .app-actions {
   flex-direction: column;
   align-items: stretch;
-}
-
-.app-list .app-actions .button:first-child {
-  border-top-left-radius: 0.5rem;
-  border-top-right-radius: 0.5rem;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.app-list .app-actions .button:last-child {
-  border-bottom-left-radius: 0.5rem;
-  border-bottom-right-radius: 0.5rem;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-
-.app-list .app-actions .button + .button {
-  border-top: 0;
-  border-left: 1px solid var(--line);
+  gap: 0.4rem;
 }
 
 @media (max-width: 40rem) {
@@ -782,7 +751,7 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   padding: 1rem;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   background: var(--panel);
 }
 
@@ -919,34 +888,36 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
 
 /* The art colours are inks on a light page. On a dark page they lighten, so a
    filled tag takes dark text instead of white. */
+/* In het donkere thema lichten dezelfde zes kleuren op: de inkt van de
+   huisstijl wordt daar juist bijtekst op een donker vlak. */
 :root[data-theme='dark'] [data-art='document'] {
-  --art: #93bfe6;
-  --art-hover: #aed2ef;
+  --art: #9db6ff;
+  --art-hover: #b9ccff;
 }
 
 :root[data-theme='dark'] [data-art='image'] {
-  --art: #6fc3b3;
-  --art-hover: #8bd5c7;
+  --art: #c3a6f0;
+  --art-hover: #d3bdf6;
 }
 
 :root[data-theme='dark'] [data-art='pdf'] {
-  --art: #e59b89;
-  --art-hover: #edb2a3;
+  --art: #f0a58f;
+  --art-hover: #f5bda9;
 }
 
 :root[data-theme='dark'] [data-art='files'] {
-  --art: #d9b16c;
-  --art-hover: #e6c58c;
+  --art: #b4a2d8;
+  --art-hover: #c5b6e3;
 }
 
 :root[data-theme='dark'] [data-art='mail'] {
-  --art: #b9cc78;
-  --art-hover: #cadb92;
+  --art: #9db4e8;
+  --art-hover: #b3c6ef;
 }
 
 :root[data-theme='dark'] [data-art='default'] {
-  --art: #b9a3d6;
-  --art-hover: #cab9e2;
+  --art: #b8b2c8;
+  --art-hover: #c9c4d6;
 }
 
 :root[data-theme='dark'] .tag[data-art][aria-pressed='true'] {

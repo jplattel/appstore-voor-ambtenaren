@@ -1,4 +1,5 @@
 export type RuleType =
+  | 'text'
   | 'domain-path'
   | 'domain'
   | 'path-prefix'
@@ -22,9 +23,12 @@ export type Rule = {
   stripPathPrefix: string
   addPathPrefix: string
   pathTransforms: PathTransform[]
+  /** Alleen bij een tekstregel: maakt het zoeken ongevoelig voor hoofdletters. */
+  ignoreCase: boolean
 }
 
 export const ruleLabels: Record<RuleType, string> = {
+  text: 'Tekst vervangen',
   'domain-path': 'Website verhuisd',
   domain: 'Alleen het domein',
   'path-prefix': 'Map veranderd',
@@ -48,6 +52,11 @@ export function usesKeepRest(rule: Rule) {
 }
 
 export function ruleProblem(rule: Rule): string | null {
+  if (rule.type === 'text') {
+    if (rule.pattern === '') return 'Vul in welke tekst er nu staat.'
+    if (rule.pattern === rule.replace) return 'De oude en de nieuwe tekst zijn gelijk, dus er verandert niets.'
+    return null
+  }
   if (rule.pattern.trim() === '') return 'Vul in wat er nu in de link staat.'
   if (rule.replace.trim() === '' && needsReplace(rule.type)) {
     return 'Vul in wat ervoor in de plaats komt.'
@@ -67,9 +76,13 @@ function needsReplace(type: RuleType) {
 }
 
 export function describeRule(rule: Rule) {
-  const from = rule.pattern.trim()
-  const to = rule.replace.trim()
+  // Bij gewone tekst doen spaties ertoe; bij een adres is een spatie aan de
+  // rand bijna altijd een typefout.
+  const trim = rule.type === 'text' ? (value: string) => value : (value: string) => value.trim()
+  const from = trim(rule.pattern)
+  const to = trim(rule.replace)
   if (rule.type === 'path-prefix') return `${from} → ${to || 'weghalen'}`
+  if (rule.type === 'text') return `${from} → ${to || 'weghalen'}`
   return `${from} → ${to}`
 }
 
@@ -83,6 +96,7 @@ export function applyRules(url: string, rules: readonly Rule[]) {
 }
 
 export function applyRule(url: string, rule: Rule): string | null {
+  if (rule.type === 'text') return null
   if (ruleProblem(rule)) return null
   // Een mailadres of een ander soort koppeling laat je met rust, behalve bij
   // een regel die alleen tekst vervangt.

@@ -33,6 +33,7 @@
 }
 
 .swatch.accent { background: var(--accent); }
+.swatch.brand { background: var(--brand); }
 .swatch.secondary { background: var(--secondary); }
 .swatch.info { background: var(--info); }
 .swatch.success { background: var(--success); }

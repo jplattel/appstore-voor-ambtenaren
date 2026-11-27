@@ -3,8 +3,9 @@ import { Document, ExternalHyperlink, Packer, Paragraph, TextRun } from 'docx'
 const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 /**
- * Een kort Word-bestand met twee koppelingen naar een oud intranet, plus één
- * adres als gewone tekst. Zo is meteen te zien dat de app beide soorten vindt.
+ * Een kort Word-bestand met twee koppelingen naar een oud intranet, één adres
+ * als gewone tekst en een projectnaam die twee keer langskomt. Zo is meteen te
+ * zien dat de app zowel linkjes als gewone tekst vindt.
  */
 export async function sampleDocx() {
   const doc = new Document({
@@ -33,6 +34,16 @@ export async function sampleDocx() {
             ],
           }),
           new Paragraph('Het adres staat ook hier: www.oude-intranet.nl/contact'),
+          new Paragraph({
+            children: [
+              new TextRun('Dit document hoort bij het '),
+              new TextRun({ text: 'Programma Digitale Weerbaarheid', bold: true }),
+              new TextRun('.'),
+            ],
+          }),
+          new Paragraph(
+            'Binnen het Programma Digitale Weerbaarheid werken we aan veilige systemen en duidelijke afspraken.',
+          ),
         ],
       },
     ],

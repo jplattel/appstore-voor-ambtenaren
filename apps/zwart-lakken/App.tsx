@@ -3,8 +3,10 @@ import { setExampleFiller } from '@shared/exampleFill'
 import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { findSensitive, preload } from '../verberg-gegevens/guard'
+import type { Span } from '../verberg-gegevens/rampart/types'
 import { redactDocx } from './docx'
 import { exampleDocx, examplePdf } from './example'
+import { rangesOf, summarize, type GroupId, type GroupSummary } from './findings'
 import { cover, paint, type Range } from './paint'
 import { redactPdf } from './pdf'
 import { readSource, type LoadedFile } from './read'
@@ -23,11 +25,14 @@ export function App() {
   const loadRef = useRef<(file: File | undefined) => Promise<void>>(async () => {})
   const lakRef = useRef<() => void>(() => {})
   // Het model nalopen is het trage deel. Dezelfde tekst hoeft niet twee keer.
-  const scanRef = useRef<{ text: string; spans: Range[] } | null>(null)
+  const scanRef = useRef<{ text: string; spans: Span[] } | null>(null)
   const [source, setSource] = useState('')
   const [file, setFile] = useState<BoundFile | null>(null)
   const [selection, setSelection] = useState<Range | null>(null)
-  const [auto, setAuto] = useState<Range[]>([])
+  // Wat het model vond, met de soort erbij, zodat je het kunt nalopen.
+  const [found, setFound] = useState<Span[]>([])
+  // Soorten die je hebt uitgezet: die blijven staan.
+  const [off, setOff] = useState<Set<GroupId>>(new Set())
   const [manual, setManual] = useState<Range[]>([])
   const [applied, setApplied] = useState<Range[]>([])
   const [output, setOutput] = useState('')
@@ -68,7 +73,8 @@ export function App() {
   }, [])
 
   function resetOutput() {
-    setAuto([])
+    setFound([])
+    setOff(new Set())
     setManual([])
     setSelection(null)
     setApplied([])
@@ -80,13 +86,13 @@ export function App() {
     setSelection({ start: box.selectionStart, end: box.selectionEnd })
   }
 
-  function show(raw: string, ranges: Range[]) {
+  function show(raw: string, ranges: Range[], jump = true) {
     const merged = cover(ranges)
     const painted = paint(raw, merged)
     if (painted.count === 0) {
       setApplied([])
       setOutput('')
-      setNotice({ kind: 'info', text: 'Niets gelakt. Selecteer zelf een stuk, of lees de tekst nog na.' })
+      setNotice({ kind: 'info', text: 'Niets gelakt: alle soorten staan op Laat staan.' })
       return
     }
     setApplied(merged)
@@ -97,7 +103,27 @@ export function App() {
       text: `${count} ${count === 1 ? 'plek' : 'plekken'} gelakt. Die tekst staat niet meer in het resultaat.`,
     })
     // Het resultaat staat bij stap 3; daar wil je meteen verder.
-    goToStep(3)
+    if (jump) goToStep(3)
+  }
+
+  /**
+   * Laat de vondsten zien en lak ze meteen. Zet je daarna een soort uit, dan
+   * roept `toggleGroup` dit opnieuw aan met de rest.
+   */
+  function applyFound(raw: string, spans: Span[], marks: Range[]) {
+    setFound(spans)
+    const none = new Set<GroupId>()
+    setOff(none)
+    if (spans.length === 0 && marks.length === 0) {
+      setApplied([])
+      setOutput('')
+      setNotice({
+        kind: 'info',
+        text: 'Geen persoonlijke gegevens gevonden. Lak een stuk zelf met de selectie.',
+      })
+      return
+    }
+    show(raw, [...rangesOf(spans, none), ...marks])
   }
 
   async function loadFile(next: File | undefined) {
@@ -144,21 +170,19 @@ export function App() {
     const marks = manual
     const cached = scanRef.current
     if (cached?.text === raw) {
-      setAuto(cached.spans)
-      show(raw, [...cached.spans, ...marks])
+      applyFound(raw, cached.spans, marks)
       return
     }
     busyRef.current = true
     setBusy(true)
     setNotice({ kind: 'info', text: 'Tekst nalopen…' })
     try {
-      const found = (await findSensitive(raw, (done, total) => {
+      const spans = await findSensitive(raw, (done, total) => {
         if (total > 1) setNotice({ kind: 'info', text: `Tekst nalopen… deel ${done + 1} van ${total}.` })
-      })).map((span) => ({ start: span.start, end: span.end }))
+      })
       if (sourceRef.current?.value !== raw) return
-      scanRef.current = { text: raw, spans: found }
-      setAuto(found)
-      show(raw, [...found, ...marks])
+      scanRef.current = { text: raw, spans }
+      applyFound(raw, spans, marks)
     } catch (cause) {
       setNotice({
         kind: 'error',
@@ -185,9 +209,20 @@ export function App() {
     }
     const next = cover([...manual, { start, end }])
     setManual(next)
-    show(source, [...auto, ...next])
+    show(source, [...rangesOf(found, off), ...next])
   }
   lakRef.current = lakSelection
+
+  /** Zet een soort vondsten uit of weer aan; het resultaat past zich aan. */
+  function toggleGroup(id: GroupId) {
+    if (busyRef.current) return
+    const next = new Set(off)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    setOff(next)
+    if (source === '') return
+    show(source, [...rangesOf(found, next), ...manual], false)
+  }
 
   // De toets x lak het stuk dat in het tekstvak geselecteerd staat, ook als de
   // cursor daar nog staat. Staat er niets geselecteerd, dan typt x gewoon de
@@ -256,7 +291,9 @@ export function App() {
   }
 
   const ready = source.trim() !== ''
-  const hasResult = output !== ''
+  // Een scan zonder balken is ook een resultaat: het overzicht moet te zien zijn.
+  const hasResult = output !== '' || found.length > 0
+  const foundGroups = summarize(found)
   // De stap waar je nu bent volgt de inhoud: eerst een bron, dan lakken, dan
   // het resultaat. Zo staat de kop nooit op een stap waar niets te doen is.
   const step = hasResult ? 3 : ready ? 2 : 1
@@ -385,23 +422,35 @@ export function App() {
           </span>
           <div>
             <h2>Controleren en opslaan</h2>
-            <p class="meta">Lees de gelakte tekst na en kopieer hem of sla hem op.</p>
+            <p class="meta">Loop na wat er gevonden is, lees de gelakte tekst na en kopieer hem of sla hem op.</p>
           </div>
         </div>
-        {output !== '' ? (
+        {output !== '' || found.length > 0 ? (
           <>
-            <label class="field">
-              Gelakt
-              <textarea rows={8} readOnly value={output} />
-            </label>
-            <p class="actions">
-              <button type="button" disabled={busy} onClick={() => void copyOutput()}>
-                Kopieer
-              </button>
-              <button type="button" class="secondary" disabled={busy} onClick={() => void save()}>
-                {file?.kind === 'pdf' ? 'Sla PDF op' : file?.kind === 'docx' ? 'Sla Word op' : 'Sla op'}
-              </button>
-            </p>
+            <FoundList groups={foundGroups} off={off} busy={busy} onToggle={toggleGroup} />
+            {output !== '' ? (
+              <>
+                <label class="field">
+                  Gelakt
+                  <textarea rows={8} readOnly value={output} />
+                </label>
+                <p class="actions">
+                  <button type="button" disabled={busy} onClick={() => void copyOutput()}>
+                    Kopieer
+                  </button>
+                  <button type="button" class="secondary" disabled={busy} onClick={() => void save()}>
+                    {file?.kind === 'pdf' ? 'Sla PDF op' : file?.kind === 'docx' ? 'Sla Word op' : 'Sla op'}
+                  </button>
+                </p>
+              </>
+            ) : (
+              // Alles staat op Laat staan. Het overzicht blijft dan staan, zodat
+              // je een soort weer aan kunt zetten.
+              <p class="meta">
+                Alles staat op Laat staan, dus er valt niets te lakken. Zet een soort weer op Lakken, of lak zelf een
+                stuk tekst met de selectie.
+              </p>
+            )}
           </>
         ) : (
           <p class="meta">
@@ -415,8 +464,73 @@ export function App() {
   )
 }
 
-/** Brengt de stap in beeld, pas nadat het paneel zijn nieuwe hoogte heeft. */
-function goToStep(id: number) {
+type FoundListProps = {
+  groups: GroupSummary[]
+  off: ReadonlySet<GroupId>
+  busy: boolean
+  onToggle: (id: GroupId) => void
+}
+
+/**
+ * Het overzicht van wat de app vond. Zo is de automatische lak na te lopen en
+ * kun je een soort die mag blijven staan uitzetten.
+ */
+function FoundList({ groups, off, busy, onToggle }: FoundListProps) {
+  if (groups.length === 0) {
+    return (
+      <div class="found">
+        <h3>Gevonden</h3>
+        <p class="meta">De app vond geen namen, adressen of nummers die er als persoonsgegeven uitzien.</p>
+      </div>
+    )
+  }
+  const total = groups.reduce((sum, group) => sum + group.total, 0)
+  const standing = groups.reduce((sum, group) => sum + (off.has(group.id) ? group.total : 0), 0)
+  return (
+    <div class="found">
+      <h3>
+        Gevonden <span class="meta">({total} {total === 1 ? 'plek' : 'plekken'})</span>
+      </h3>
+      <p class="meta">
+        {standing === 0
+          ? 'Alles hieronder is gelakt. Zet een soort uit als die mag blijven staan.'
+          : `${standing} van de ${total} ${total === 1 ? 'plek blijft' : 'plekken blijven'} staan.`}
+      </p>
+      <ul class="found-list">
+        {groups.map((group) => (
+          <li key={group.id} class={off.has(group.id) ? 'found-off' : undefined}>
+            <div class="found-head">
+              <strong>{group.label}</strong>
+              <span class="found-count">{group.total}×</span>
+              <button
+                type="button"
+                class="secondary found-toggle"
+                disabled={busy}
+                title={group.hint}
+                onClick={() => onToggle(group.id)}
+              >
+                {off.has(group.id) ? 'Lak weer' : 'Laat staan'}
+              </button>
+            </div>
+            <p class="found-values">
+              {group.values.slice(0, 6).map((item) => (
+                <code key={item.value}>
+                  {item.value}
+                  {item.count > 1 ? <span class="found-times"> ×{item.count}</span> : null}
+                </code>
+              ))}
+              {group.values.length > 6 ? (
+                <span class="meta">en {group.values.length - 6} meer</span>
+              ) : null}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Brengt de stap in beeld, pas nadat het paneel zijn nieuwe hoogte heeft. */function goToStep(id: number) {
   requestAnimationFrame(() => {
     document.getElementById(`stap-${id}`)?.scrollIntoView({ block: 'start' })
   })

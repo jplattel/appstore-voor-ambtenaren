@@ -149,3 +149,92 @@
     display: none;
   }
 }
+
+/* Het overzicht van de vondsten staat bij stap 3, boven het resultaat: eerst
+   zie je wat er weggaat, dan pas de gelakte tekst. */
+.found {
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--paper);
+}
+
+.found h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.found > .meta {
+  margin-top: 0.25rem;
+}
+
+.found-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.found-list > li {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+}
+
+.found-list > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.found-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.found-count {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.found-toggle {
+  margin-left: auto;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+/* Een uitgezette soort is nog te zien, maar gedempt: hij blijft staan. */
+.found-off .found-values {
+  opacity: 0.55;
+}
+
+.found-off .found-values code {
+  text-decoration: line-through;
+}
+
+.found-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+  margin: 0.4rem 0 0;
+}
+
+.found-values code {
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--panel);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.found-times {
+  color: var(--muted);
+}
+
+.found-values .meta {
+  margin: 0;
+}
