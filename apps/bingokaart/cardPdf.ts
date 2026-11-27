@@ -64,7 +64,7 @@ export async function cardPdf(card: Call[]) {
     })
   }
 
-  page.drawText('Het onderschrift is de app in de winkel. Het middenvak telt al mee.', {
+  page.drawText('Het onderschrift is de app in de appstore. Het middenvak telt al mee.', {
     x: margin,
     y: 36,
     size: 9,

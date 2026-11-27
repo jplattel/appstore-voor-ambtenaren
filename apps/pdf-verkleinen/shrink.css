@@ -1,0 +1,63 @@
+.page-preview {
+  overflow: auto;
+  max-height: 70vh;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  /* Een pagina is wit papier; dit vlak blijft daarom licht in beide thema's. */
+  color: #1c1917;
+  background: #e7e5e4;
+}
+
+.page-preview img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(28 25 23 / 18%);
+}
+
+.page-preview p {
+  margin: 0;
+  text-align: center;
+}
+
+.choices {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.choices button {
+  text-align: left;
+}
+
+.choice-hint {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.result-size {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.result-size .meta {
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+button:disabled,
+button:disabled:hover {
+  opacity: 0.5;
+  background: var(--accent);
+  cursor: default;
+}
+
+button.secondary:disabled,
+button.secondary:disabled:hover {
+  background: var(--secondary);
+}

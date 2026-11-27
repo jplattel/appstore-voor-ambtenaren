@@ -4,7 +4,7 @@ export function BingoHelp() {
   return (
     <>
       <section class="panel">
-        <p>Elke kaart pakt 24 situaties uit de winkel. Dezelfde app komt hoogstens twee keer voor. Het middenvak is gratis en heet Bingo.</p>
+        <p>Elke kaart pakt 24 situaties uit de appstore. Dezelfde app komt hoogstens twee keer voor. Het middenvak is gratis en heet Bingo.</p>
         <ol>
           <li>Kies Nieuwe kaart voor een andere indeling.</li>
           <li>Klik een vakje als de situatie je overkomt.</li>

@@ -1,0 +1,140 @@
+.text-input {
+  min-height: 16rem;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.tile strong {
+  display: block;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.tile span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.panel-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.panel-title .meta {
+  font-weight: 400;
+}
+
+.findings {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.findings q {
+  quotes: '“' '”';
+}
+
+.findings .meta {
+  display: block;
+  margin-top: 0.15rem;
+}
+
+.jargon li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.jargon .meta {
+  display: inline;
+  margin: 0 0 0 auto;
+}
+
+.arrow {
+  color: var(--muted);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tags li {
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  font-size: 0.9rem;
+}
+
+.observations {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.score-value {
+  margin: 0;
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.score-value span {
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.grade-label {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+}
+
+.score-bar {
+  height: 0.55rem;
+  margin: 0.75rem 0;
+  border-radius: 1rem;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.score-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 1rem;
+  background: currentColor;
+}
+
+.grade-green {
+  color: var(--success);
+}
+
+.grade-orange {
+  color: var(--warning);
+}
+
+.grade-red {
+  color: var(--error);
+}
