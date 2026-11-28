@@ -1,5 +1,6 @@
 import { downloadUrl, Status, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
+import { openInApp } from '@shared/handoff'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import QRCode from 'qrcode'
 import './qr.css'
@@ -88,6 +89,30 @@ export function App() {
     setNotice({ kind: 'success', text: `${filename} opgeslagen.` })
   }
 
+  /* De code als pagina in PDF bewerken, om hem af te drukken en op te hangen.
+     De afbeelding gaat rechtstreeks mee; eerst bewaren hoeft niet. */
+  async function handOffPdf() {
+    if (!imageUrl || busy) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      const outcome = await openInApp('edit-pdf', [new File([dataUrlBlob(imageUrl)], filename, { type: 'image/png' })])
+      if (outcome === 'sent') {
+        setNotice({ kind: 'success', text: `De QR-code is naar PDF bewerken gestuurd als ${filename}.` })
+      } else if (outcome === 'same-tab') {
+        // De andere app staat nu in deze tab; een melding is niet meer te zien.
+        return
+      } else {
+        setNotice({
+          kind: 'warning',
+          text: 'Kon de code niet doorgeven. Open PDF bewerken zelf en kies de PNG daar.',
+        })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div class="stack">
       <section class="panel">
@@ -160,7 +185,16 @@ export function App() {
           <button type="button" class="secondary" disabled={!imageUrl || busy} onClick={download}>
             Download de PNG
           </button>
+          <button type="button" class="secondary" disabled={!imageUrl || busy} onClick={() => void handOffPdf()}>
+            Naar PDF
+          </button>
         </p>
+        {imageUrl ? (
+          <p class="meta">
+            Met Naar PDF zet je de code op een A4 in PDF bewerken, om hem af te drukken. De afbeelding gaat
+            meteen mee.
+          </p>
+        ) : null}
         {imageUrl ? (
           <img class="preview" src={imageUrl} alt={kind === 'wifi' ? 'QR-code voor het wifi-netwerk' : 'QR-code'} />
         ) : null}
@@ -170,8 +204,17 @@ export function App() {
   )
 }
 
-function textCode(value: string): { value: string; filename: string } | { error: string } {
-  const trimmed = value.trim()
+/* De QR-code staat als data-URL in het beeld. Voor een handoff is een File
+   nodig; die maken we hier zelf, zonder de data opnieuw op te halen. */
+function dataUrlBlob(url: string): Blob {
+  const comma = url.indexOf(',')
+  const binary = atob(url.slice(comma + 1))
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+  return new Blob([bytes], { type: 'image/png' })
+}
+
+function textCode(value: string): { value: string; filename: string } | { error: string } {  const trimmed = value.trim()
   if (trimmed === '') return { error: 'Vul een tekst of adres in.' }
   return { value: trimmed, filename: 'qr-code.png' }
 }

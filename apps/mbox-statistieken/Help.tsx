@@ -14,6 +14,10 @@ export function StatsHelp() {
           <li>Bekijk de tegels en grafieken. Filter in de zijbalk op periode, persoon of onderwerp.</li>
           <li>Vul bij “Mijn adressen” je eigen e-mailadres in om verzonden en ontvangen te scheiden.</li>
           <li>Download de cijfers als CSV voor een spreadsheet.</li>
+          <li>
+            Met Naar PDF bij Doorgeven gaan dezelfde cijfers als één A4 naar PDF bewerken; die app krijgt
+            het verslag meteen mee.
+          </li>
         </ol>
       </section>
       <section class="panel">

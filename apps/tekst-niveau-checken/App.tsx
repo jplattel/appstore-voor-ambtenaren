@@ -1,5 +1,6 @@
 import { FileButton, Sidebar, SidebarSection, Status, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
+import { acceptHandoff } from '@shared/handoff'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { analyze, longSentenceWords, longWordLetters, type Analysis } from './analyze'
 import './check.css'
@@ -27,8 +28,19 @@ export function App() {
     })
   }, [])
 
+  /* Een andere app kan deze openen en een tekst meegeven, bijvoorbeeld een
+     selectie uit een CSV. Die komt in hetzelfde vak als bij Open een bestand. */
+  useEffect(
+    () =>
+      acceptHandoff((files) => {
+        const file = files[0]
+        if (file) void openFile(file)
+      }),
+    [],
+  )
+
   async function openFile(file: File) {
-    if (busy) return
+    if (busyRef.current) return
     setBusy(true)
     setNotice(null)
     try {

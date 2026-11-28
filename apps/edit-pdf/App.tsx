@@ -9,6 +9,7 @@ import {
   type Notice,
 } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
+import { openInApp, acceptHandoff } from '@shared/handoff'
 import { samplePdf } from '@shared/samplePdf'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './edit.css'
@@ -20,8 +21,10 @@ import {
   deletePage,
   extractPages,
   movePage,
+  movePageTo,
   openPdf,
   pageSummaries,
+  parseRanges,
   rotatePage,
   savePdf,
   zipPdfs,
@@ -36,11 +39,17 @@ export function App() {
   const [pages, setPages] = useState<PageSummary[]>([])
   const [thumbs, setThumbs] = useState<string[]>([])
   const [hidden, setHidden] = useState(0)
-  const [selected, setSelected] = useState<number | null>(null)
+  const [picked, setPicked] = useState<number[]>([])
+  const pickAnchor = useRef<number | null>(null)
+  const dragFrom = useRef<number | null>(null)
+  const [dropAt, setDropAt] = useState<number | null>(null)
+  const [ranges, setRanges] = useState('')
+  const [jump, setJump] = useState('')
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   busyRef.current = busy
+  const openRef = useRef<(list: FileList | null) => Promise<void>>(async () => {})
   const undoRef = useRef<Uint8Array[]>([])
   const redoRef = useRef<Uint8Array[]>([])
   const [, setHistoryTick] = useState(0)
@@ -61,7 +70,7 @@ export function App() {
         if (busyRef.current) return false
         void samplePdf('brief.pdf', ['Pagina 1', 'Pagina 2', 'Pagina 3', 'Pagina 4']).then(async (file) => {
           await loadFile(asFileList(file))
-          setSelected(1)
+          setPicked([1])
           setNotice({ kind: 'info', text: 'brief.pdf heeft vier pagina’s. Pagina 2 is gekozen. Kies Splitsen na deze pagina.' })
         })
         return true
@@ -78,6 +87,11 @@ export function App() {
       for (const stop of stops) stop()
     }
   }, [])
+
+  /* Een andere app kan deze openen en het bestand meteen meegeven. */
+  useEffect(() => acceptHandoff((files) => {
+    if (files.length > 0) void openRef.current(asFileList(...files))
+  }), [])
   const [revision, setRevision] = useState(0)
 
   useEffect(() => {
@@ -129,7 +143,7 @@ export function App() {
     setBusy(true)
     try {
       const next = await openPdf(bytes)
-      setSelected(null)
+      setPicked([])
       await useDoc(next, message)
     } catch (cause) {
       setNotice({
@@ -144,27 +158,122 @@ export function App() {
 
   async function undo() {
     if (!doc || busyRef.current) return
-    const current = await snapshotBytes(doc)
-    if (!current) return
     const previous = undoRef.current.pop()
     if (!previous) return
-    redoRef.current.push(current)
+    // Een lege PDF kan niet worden opgeslagen. Dan is er geen staat om naar
+    // terug te keren, maar de stap terug zelf moet gewoon doorgaan: juist na
+    // het verwijderen van de laatste pagina is Terug de uitweg.
+    const current = await snapshotBytes(doc)
+    if (current) redoRef.current.push(current)
     await replaceDoc(previous, { kind: 'info', text: 'Laatste stap teruggedraaid.' })
   }
 
   async function redo() {
     if (!doc || busyRef.current) return
-    const current = await snapshotBytes(doc)
-    if (!current) return
     const next = redoRef.current.pop()
     if (!next) return
-    undoRef.current.push(current)
+    const current = await snapshotBytes(doc)
+    if (current) undoRef.current.push(current)
     await replaceDoc(next, { kind: 'info', text: 'Stap opnieuw uitgevoerd.' })
   }
 
+  /* Waar een nieuwe pagina komt: na de hoogst gekozen pagina, of aan het eind
+     als er niets gekozen is. */
   function insertAt() {
-    if (!doc || selected === null) return doc?.getPageCount() ?? 0
-    return Math.min(selected + 1, doc.getPageCount())
+    const count = doc?.getPageCount() ?? 0
+    if (picked.length === 0) return count
+    return Math.min(Math.max(...picked) + 1, count)
+  }
+
+  function pick(index: number, event: MouseEvent) {
+    if (event.shiftKey && pickAnchor.current !== null) {
+      const from = Math.min(pickAnchor.current, index)
+      const to = Math.max(pickAnchor.current, index)
+      const range: number[] = []
+      for (let at = from; at <= to; at += 1) range.push(at)
+      setPicked(range)
+      return
+    }
+    if (event.metaKey || event.ctrlKey) {
+      pickAnchor.current = index
+      setPicked((current) =>
+        current.includes(index) ? current.filter((value) => value !== index) : [...current, index],
+      )
+      return
+    }
+    pickAnchor.current = index
+    setPicked((current) => (current.length === 1 && current[0] === index ? [] : [index]))
+  }
+
+  async function rotatePicked() {
+    if (!doc || picked.length === 0) return
+    const count = picked.length
+    await change(
+      () => {
+        for (const index of picked) rotatePage(doc, index)
+      },
+      { kind: 'info', text: count === 1 ? 'Pagina gedraaid.' : `${count} pagina's gedraaid.` },
+    )
+  }
+
+  async function deletePicked() {
+    if (!doc || picked.length === 0) return
+    const count = picked.length
+    // Van achter naar voren, anders schuiven de indexen van de rest op.
+    const order = [...picked].sort((left, right) => right - left)
+    await change(
+      () => {
+        for (const index of order) deletePage(doc, index)
+        setPicked([])
+      },
+      { kind: 'info', text: count === 1 ? 'Pagina verwijderd.' : `${count} pagina's verwijderd.` },
+    )
+  }
+
+  async function savePicked() {
+    if (!doc || picked.length === 0) return
+    setBusy(true)
+    try {
+      const stem = pdfStem(fileName)
+      const order = [...picked].sort((left, right) => left - right)
+      const bytes = await extractPages(doc, order)
+      const name = `${stem}-keuze.pdf`
+      downloadBlob(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }), name)
+      setNotice({ kind: 'success', text: `${name} opgeslagen, met ${countLabel(order.length)} uit dit document.` })
+    } catch (cause) {
+      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon die pagina\'s niet opslaan.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function startDrag(index: number, event: DragEvent) {
+    if (busy) return
+    dragFrom.current = index
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move'
+      event.dataTransfer.setData('text/plain', String(index))
+    }
+  }
+
+  function overRow(index: number, event: DragEvent) {
+    if (dragFrom.current === null || dragFrom.current === index) return
+    event.preventDefault()
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+    setDropAt(index)
+  }
+
+  async function dropOn(index: number) {
+    const from = dragFrom.current
+    dragFrom.current = null
+    setDropAt(null)
+    if (from === null || from === index || !doc) return
+    await change(
+      () => {
+        if (movePageTo(doc, from, index)) setPicked([index])
+      },
+      { kind: 'info', text: 'Pagina verplaatst.' },
+    )
   }
 
   async function useDoc(next: PDFDocument, message: Notice) {
@@ -182,6 +291,7 @@ export function App() {
     }
     await addFiles(list)
   }
+  openRef.current = loadFile
 
   async function openPdfFile(file: File) {
     if (busyRef.current) return
@@ -190,7 +300,9 @@ export function App() {
     try {
       const next = await openPdf(await file.arrayBuffer())
       setFileName(file.name)
-      setSelected(null)
+      setPicked([])
+      setRanges('')
+      setJump('')
       await useDoc(next, openedNotice(file.name, next.getPageCount()))
       clearHistory()
     } catch (cause) {
@@ -216,7 +328,7 @@ export function App() {
       const index = next === doc ? insertAt() : 0
       addBlankPage(next, index)
       if (before) pushUndo(before)
-      setSelected(index)
+      setPicked([index])
       await useDoc(next, { kind: 'info', text: `Lege pagina toegevoegd als pagina ${index + 1}.` })
     } finally {
       setBusy(false)
@@ -247,10 +359,10 @@ export function App() {
       }
       if (created) {
         setFileName(downloadName(known.filter((file) => !added.failed.includes(file.name))))
-        setSelected(null)
+        setPicked([])
         clearHistory()
       } else {
-        setSelected(index)
+        setPicked([index])
         if (before) pushUndo(before)
       }
       await useDoc(next, addedNotice(added.pages, known, skipped, added.failed, added.notes, added.reason, created))
@@ -281,14 +393,14 @@ export function App() {
     return { pages, failed, notes, reason }
   }
 
-  async function change(action: () => void | Promise<void>, message: string) {
+  async function change(action: () => void | Promise<void>, message: string | Notice) {
     if (!doc) return
     setBusy(true)
     try {
       const before = await snapshotBytes(doc)
       await action()
       if (before) pushUndo(before)
-      await useDoc(doc, { kind: 'info', text: message })
+      await useDoc(doc, typeof message === 'string' ? { kind: 'info', text: message } : message)
     } catch (cause) {
       setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de PDF niet aanpassen.' })
     } finally {
@@ -312,12 +424,12 @@ export function App() {
   }
 
   async function splitAfter() {
-    if (!doc || selected === null || selected >= pages.length - 1) return
+    if (!doc || single === null || single >= pages.length - 1) return
     setBusy(true)
     try {
       const stem = pdfStem(fileName)
-      const first = await extractPages(doc, indexes(0, selected))
-      const second = await extractPages(doc, indexes(selected + 1, pages.length - 1))
+      const first = await extractPages(doc, indexes(0, single))
+      const second = await extractPages(doc, indexes(single + 1, pages.length - 1))
       const name = `${stem}-gesplitst.zip`
       downloadBlob(
         await zipPdfs([
@@ -328,7 +440,7 @@ export function App() {
       )
       setNotice({
         kind: 'success',
-        text: `${name} opgeslagen. Deel 1 loopt tot en met pagina ${selected + 1}, deel 2 is de rest.`,
+        text: `${name} opgeslagen. Deel 1 loopt tot en met pagina ${single + 1}, deel 2 is de rest.`,
       })
     } catch (cause) {
       setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de PDF niet splitsen.' })
@@ -359,13 +471,103 @@ export function App() {
     }
   }
 
-  const place = selected === null || !doc ? 'aan het eind' : `na pagina ${selected + 1}`
+  async function splitRanges() {
+    if (!doc || busy) return
+    const parsed = parseRanges(ranges, pages.length)
+    if (!parsed.ok) {
+      setNotice({ kind: 'error', text: parsed.error })
+      return
+    }
+    setBusy(true)
+    try {
+      const stem = pdfStem(fileName)
+      const parts: { name: string; bytes: Uint8Array<ArrayBuffer> }[] = []
+      for (let index = 0; index < parsed.parts.length; index += 1) {
+        const part = parsed.parts[index]
+        parts.push({
+          name: `${stem}-deel-${index + 1}.pdf`,
+          bytes: new Uint8Array(await extractPages(doc, indexes(part.from - 1, part.to - 1))),
+        })
+      }
+      if (parts.length === 1) {
+        downloadBlob(new Blob([parts[0].bytes], { type: 'application/pdf' }), parts[0].name)
+        setNotice({
+          kind: 'success',
+          text: `${parts[0].name} opgeslagen, met ${rangeLabel(parsed.parts[0])}.`,
+        })
+      } else {
+        const name = `${stem}-delen.zip`
+        downloadBlob(await zipPdfs(parts), name)
+        setNotice({ kind: 'success', text: `${name} opgeslagen, met ${parts.length} delen.` })
+      }
+    } catch (cause) {
+      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de PDF niet splitsen.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /* Naar een paginanummer springen: dezelfde keuze als erop klikken, en de rij
+     komt in beeld. Zo hoef je bij een lang document niet te zoeken. */
+  function goToPage() {
+    const number = Number(jump)
+    if (!Number.isInteger(number) || pages.length === 0) return
+    const index = Math.min(Math.max(number, 1), pages.length) - 1
+    setPicked([index])
+    document.getElementById(`page-${index}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setJump('')
+  }
+
+  /* Dezelfde PDF doorgeven aan een andere app, zonder eerst op te slaan. De
+     app opent in een nieuw venster en krijgt het bestand meteen mee. */
+  async function handOff(slug: string, app: string) {
+    if (!doc || busyRef.current) return
+    setBusy(true)
+    try {
+      const bytes = await savePdf(doc)
+      const name = fileName.toLowerCase().endsWith('.pdf') ? fileName : `${fileName}.pdf`
+      const outcome = await openInApp(slug, [
+        new File([new Blob([new Uint8Array(bytes)], { type: 'application/pdf' })], name, {
+          type: 'application/pdf',
+        }),
+      ])
+      if (outcome === 'sent') {
+        setNotice({ kind: 'success', text: `${name} is naar ${app} gestuurd.` })
+      } else if (outcome === 'same-tab') {
+        // De andere app staat nu in deze tab; een melding is niet meer te zien.
+        return
+      } else {
+        setNotice({ kind: 'warning', text: `Kon de PDF niet doorgeven. Open ${app} zelf en kies de PDF daar.` })
+      }
+    } catch (cause) {
+      setNotice({
+        kind: 'error',
+        text: cause instanceof Error ? cause.message : 'Kon de PDF niet doorgeven.',
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Splitsen hoort bij één pagina: met een reeks gekozen pagina's is niet
+  // duidelijk waar de knip moet vallen.
+  const single = picked.length === 1 ? picked[0] : null
+  const place = picked.length === 0 || !doc ? 'aan het eind' : `na pagina ${Math.max(...picked) + 1}`
+  const rangeResult = pages.length > 0 && ranges.trim() !== '' ? parseRanges(ranges, pages.length) : null
+  const rangeHint =
+    !rangeResult
+      ? 'Vul reeksen in, bijvoorbeeld 1-3, 4-6 of 7.'
+      : rangeResult.ok
+        ? `${rangeResult.parts.length} ${rangeResult.parts.length === 1 ? 'deel' : 'delen'}: ${rangeResult.parts.map(rangeLabel).join(', ')}.`
+        : rangeResult.error
   const splitProblem =
-    selected === null
+    picked.length === 0
       ? 'Kies eerst een pagina. Splitsen na die pagina kan daarna.'
-      : selected >= pages.length - 1
-        ? 'Splitsen na de laatste pagina kan niet. Kies een eerdere pagina.'
-        : null
+      : single === null
+        ? 'Kies één pagina om na te splitsen.'
+        : single >= pages.length - 1
+          ? 'Splitsen na de laatste pagina kan niet. Kies een eerdere pagina.'
+          : null
 
   return (
     <div class="stack">
@@ -384,14 +586,84 @@ export function App() {
                 <p>
                   {countLabel(pages.length)}. Nieuwe pagina's komen {place}.
                 </p>
+                {picked.length > 0 ? (
+                  <div class="page-pick">
+                    <span class="page-pick-count">
+                      {picked.length === 1 ? 'Pagina gekozen' : `${picked.length} pagina's gekozen`}
+                    </span>
+                    <button type="button" disabled={busy} onClick={() => void rotatePicked()}>
+                      Draaien
+                    </button>
+                    <button type="button" class="secondary" disabled={busy} onClick={() => void savePicked()}>
+                      Bewaar als nieuwe PDF
+                    </button>
+                    <button type="button" class="secondary" disabled={busy} onClick={() => void deletePicked()}>
+                      Verwijderen
+                    </button>
+                    <button type="button" class="secondary" disabled={busy} onClick={() => setPicked([])}>
+                      Wissen
+                    </button>
+                  </div>
+                ) : (
+                  <p class="meta">
+                    Sleep aan de greep om een pagina te verplaatsen. Met Shift klik je een reeks pagina's aan en met
+                    Ctrl of Cmd zet je losse pagina's erbij.
+                  </p>
+                )}
+                {pages.length > 1 ? (
+                  <div class="page-jump">
+                    <label class="field">
+                      Ga naar pagina
+                      <input
+                        type="number"
+                        min={1}
+                        max={pages.length}
+                        value={jump}
+                        placeholder={`1-${pages.length}`}
+                        onInput={(event) => setJump(event.currentTarget.value)}
+                        onKeyDown={(event) => {
+                          if (event.key !== 'Enter') return
+                          event.preventDefault()
+                          goToPage()
+                        }}
+                      />
+                    </label>
+                    <button type="button" class="secondary" disabled={busy || jump.trim() === ''} onClick={goToPage}>
+                      Ga
+                    </button>
+                  </div>
+                ) : null}
                 <ul class="pages">
                   {pages.map((page, index) => (
-                    <li key={index}>
+                    <li
+                      key={index}
+                      id={`page-${index}`}
+                      class={dropAt === index ? 'drop-target' : undefined}
+                      onDragOver={(event) => overRow(index, event)}
+                      onDragLeave={() => setDropAt((at) => (at === index ? null : at))}
+                      onDrop={(event) => {
+                        event.preventDefault()
+                        void dropOn(index)
+                      }}
+                    >
+                      <span
+                        class="page-grip"
+                        draggable={!busy}
+                        title="Sleep om te verplaatsen"
+                        aria-hidden="true"
+                        onDragStart={(event) => startDrag(index, event)}
+                        onDragEnd={() => {
+                          dragFrom.current = null
+                          setDropAt(null)
+                        }}
+                      >
+                        ⋮
+                      </span>
                       <button
                         type="button"
-                        class={`page${selected === index ? ' selected' : ''}`}
-                        aria-pressed={selected === index}
-                        onClick={() => setSelected(selected === index ? null : index)}
+                        class={`page${picked.includes(index) ? ' selected' : ''}`}
+                        aria-pressed={picked.includes(index)}
+                        onClick={(event) => pick(index, event)}
                       >
                         {thumbs[index] ? <img src={thumbs[index]} alt="" /> : <span class="thumb" />}
                         <span>
@@ -403,16 +675,16 @@ export function App() {
                         </span>
                       </button>
                       <span class="page-actions">
-                        <button type="button" disabled={busy || index === 0} onClick={() => void change(() => { if (movePage(doc, index, -1)) setSelected(index - 1) }, 'Pagina verplaatst.')}>
+                        <button type="button" disabled={busy || index === 0} onClick={() => void change(() => { if (movePage(doc, index, -1)) setPicked([index - 1]) }, 'Pagina verplaatst.')}>
                           Omhoog
                         </button>
-                        <button type="button" disabled={busy || index === pages.length - 1} onClick={() => void change(() => { if (movePage(doc, index, 1)) setSelected(index + 1) }, 'Pagina verplaatst.')}>
+                        <button type="button" disabled={busy || index === pages.length - 1} onClick={() => void change(() => { if (movePage(doc, index, 1)) setPicked([index + 1]) }, 'Pagina verplaatst.')}>
                           Omlaag
                         </button>
                         <button type="button" disabled={busy} onClick={() => void change(() => rotatePage(doc, index), 'Pagina gedraaid.')}>
                           Draaien
                         </button>
-                        <button type="button" class="secondary" disabled={busy} onClick={() => void change(() => { deletePage(doc, index); setSelected(null) }, 'Pagina verwijderd.')}>
+                        <button type="button" class="secondary" disabled={busy} onClick={() => void change(() => { deletePage(doc, index); setPicked([]) }, 'Pagina verwijderd.')}>
                           Verwijderen
                         </button>
                       </span>
@@ -484,11 +756,60 @@ export function App() {
                 Elke pagina apart
               </button>
             </div>
+            <label class="field">
+              Delen als reeksen
+              <input
+                value={ranges}
+                placeholder={pages.length > 1 ? `bijv. 1-${Math.ceil(pages.length / 2)}, ${Math.ceil(pages.length / 2) + 1}-${pages.length}` : 'bijv. 1-3, 4-6'}
+                disabled={busy || pages.length === 0}
+                onInput={(event) => setRanges(event.currentTarget.value)}
+              />
+            </label>
+            <div class="actions">
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy || !rangeResult?.ok}
+                onClick={() => void splitRanges()}
+              >
+                Splitsen in reeksen
+              </button>
+            </div>
+            <p class={rangeResult && !rangeResult.ok ? 'meta range-error' : 'meta'}>{rangeHint}</p>
             {splitProblem ? (
               <p class="meta" id="split-hint">
                 {splitProblem}
               </p>
             ) : null}
+          </SidebarSection>
+          <SidebarSection title="Doorgeven">
+            <div class="actions">
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy || !doc || pages.length === 0}
+                onClick={() => void handOff('pdf-tekenen', 'PDF tekenen')}
+              >
+                Teken op deze PDF
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy || !doc || pages.length === 0}
+                onClick={() => void handOff('pdf-verkleinen', 'PDF verkleinen')}
+              >
+                Open in PDF verkleinen
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy || !doc || pages.length === 0}
+                onClick={() => void handOff('zwart-lakken', 'Zwart lakken')}
+              >
+                Zwart lakken
+              </button>
+            </div>
+            <p class="meta">Opent de app en geeft deze PDF meteen mee.</p>
           </SidebarSection>
         </Sidebar>
       </div>
@@ -551,6 +872,10 @@ function downloadName(files: File[]) {
 
 function pdfStem(fileName: string) {
   return fileName.replace(/\.pdf$/i, '') || 'document'
+}
+
+function rangeLabel(part: { from: number; to: number }) {
+  return part.from === part.to ? `pagina ${part.from}` : `pagina's ${part.from}-${part.to}`
 }
 
 function indexes(start: number, end: number) {

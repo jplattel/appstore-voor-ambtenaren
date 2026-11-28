@@ -8,9 +8,55 @@
 
 .pages li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0.5rem;
   align-items: center;
+  border-top: 2px solid transparent;
+  border-radius: 0.5rem;
+}
+
+/* Waar de pagina komt te staan als je hem hier loslaat. De streep boven de rij
+   laat de plek zien; de rij zelf blijft verder ongemoeid. */
+.pages li.drop-target {
+  border-top-color: var(--accent);
+}
+
+/* De greep is het sleepbare deel van de rij. Zonder muis verplaats je een
+   pagina met Omhoog en Omlaag, dus hij staat niet in de leesvolgorde. */
+.page-grip {
+  padding: 0.5rem 0.15rem;
+  color: var(--muted);
+  cursor: grab;
+  user-select: none;
+  line-height: 1;
+}
+
+.page-grip:active {
+  cursor: grabbing;
+}
+
+/* De balk boven de lijst zodra er iets gekozen is: de acties die op meer dan
+   één pagina tegelijk slaan. */
+.page-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--paper);
+}
+
+.page-pick-count {
+  margin-right: auto;
+  font-size: 0.9rem;
+}
+
+.page-pick button {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.85rem;
 }
 
 .page {
@@ -60,6 +106,25 @@
   font-size: 0.85rem;
 }
 
+/* Springen naar een paginanummer, boven de lijst. De knop staat naast het veld
+   en niet eronder, zodat het één regel blijft. */
+.page-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.page-jump .field {
+  margin: 0;
+  max-width: 10rem;
+}
+
+.range-error {
+  color: var(--error);
+}
+
 .meta {
   margin: 0 0 0.75rem;
   color: var(--muted);
@@ -81,10 +146,11 @@ button.secondary:disabled:hover {
    breedte heeft, zakken de paginaknoppen onder de pagina in plaats van ernaast. */
 @media (max-width: 64rem) {
   .pages li {
-    grid-template-columns: 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
   .page-actions {
+    grid-column: 2;
     justify-content: flex-start;
   }
 }

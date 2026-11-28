@@ -9,6 +9,7 @@ import {
   type Notice,
 } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
+import { openInApp } from '@shared/handoff'
 import { sampleImage } from '@shared/sampleImage'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './remove.css'
@@ -152,6 +153,28 @@ export function App() {
   const name = file ? pngName(file.name) : ''
   const zipName = `${(file?.name ?? 'fotos').replace(/\.[^.]+$/, '') || 'fotos'}-zonder-achtergrond.zip`
 
+  /* De foto zonder achtergrond meteen aan Afbeelding bewerken geven, om er een
+     andere achtergrond achter te zetten of een tekst bij te plaatsen. */
+  async function editResult(result: BatchResult) {
+    setNotice(null)
+    try {
+      const outcome = await openInApp('edit-image', [new File([result.blob], result.name, { type: 'image/png' })])
+      if (outcome === 'sent') {
+        setNotice({ kind: 'success', text: `${result.name} is naar Afbeelding bewerken gestuurd.` })
+      } else if (outcome === 'same-tab') {
+        // De andere app staat nu in deze tab; een melding is niet meer te zien.
+        return
+      } else {
+        setNotice({
+          kind: 'warning',
+          text: 'Kon de foto niet doorgeven. Open Afbeelding bewerken zelf en kies het bestand daar.',
+        })
+      }
+    } catch (cause) {
+      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de foto niet doorgeven.' })
+    }
+  }
+
   return (
     <div class="stack">
       <DropZone
@@ -184,7 +207,15 @@ export function App() {
               Het model wordt eenmalig klaargezet. Dat duurt even; daarna werkt dit bestand zonder internet.
             </p>
           )}
-          <BatchOutputs total={files.length} results={results} failures={failures} busy={busy} zipName={zipName} />
+          <BatchOutputs
+            total={files.length}
+            results={results}
+            failures={failures}
+            busy={busy}
+            zipName={zipName}
+            sendLabel="Bewerken"
+            onSend={(result) => void editResult(result)}
+          />
           {previewUrl || sourceUrl ? (
             <p class={previewUrl ? 'preview-frame' : undefined}>
               <img

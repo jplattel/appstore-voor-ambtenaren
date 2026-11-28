@@ -89,11 +89,19 @@ export function rotatePage(doc: PDFDocument, index: number) {
 }
 
 export function movePage(doc: PDFDocument, index: number, direction: -1 | 1) {
-  const target = index + direction
-  if (target < 0 || target >= doc.getPageCount()) return false
-  const page = doc.getPage(index)
-  doc.removePage(index)
-  doc.insertPage(target, page)
+  return movePageTo(doc, index, index + direction)
+}
+
+/* Naar een plek slepen: het doel is de plek in de lijst zoals je hem ziet, dus
+   de pagina komt op die index te staan. Eruit halen en weer invoegen is hoe
+   pdf-lib een pagina verplaatst. */
+export function movePageTo(doc: PDFDocument, from: number, to: number) {
+  const count = doc.getPageCount()
+  if (from === to || from < 0 || to < 0) return false
+  if (from >= count || to >= count) return false
+  const page = doc.getPage(from)
+  doc.removePage(from)
+  doc.insertPage(to, page)
   return true
 }
 
@@ -119,6 +127,49 @@ export async function zipPdfs(files: Array<{ name: string; bytes: Uint8Array }>)
   for (const file of files) zip.file(file.name, file.bytes)
   return zip.generateAsync({ type: 'blob' })
 }
+
+export type RangePart = { from: number; to: number }
+
+/* Reeksen zoals "1-3, 4-6, 7" of "5-" voor de rest. De delen mogen niet
+   overlappen: dan zou dezelfde pagina in twee bestanden zitten en is niet meer
+   te zien welk deel het origineel is. */
+export function parseRanges(text: string, pageCount: number): { ok: true; parts: RangePart[] } | { ok: false; error: string } {
+  const chunks = text
+    .replace(/[–—]/g, '-')
+    .split(/[,;\n]/)
+    .map((chunk) => chunk.trim())
+    .filter(Boolean)
+  if (chunks.length === 0) return { ok: false, error: 'Vul minstens één reeks in, bijvoorbeeld 1-3, 4-6.' }
+  const parts: RangePart[] = []
+  for (const chunk of chunks) {
+    const single = /^(\d+)$/.exec(chunk)
+    const range = /^(\d*)\s*-\s*(\d*)$/.exec(chunk)
+    let from: number
+    let to: number
+    if (single) {
+      from = Number(single[1])
+      to = from
+    } else if (range && (range[1] !== '' || range[2] !== '')) {
+      from = range[1] === '' ? 1 : Number(range[1])
+      to = range[2] === '' ? pageCount : Number(range[2])
+    } else {
+      return { ok: false, error: `“${chunk}” is geen reeks. Gebruik bijvoorbeeld 1-3 of 5.` }
+    }
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to > pageCount) {
+      return { ok: false, error: `“${chunk}” valt buiten de PDF van ${pageCount} ${pageCount === 1 ? 'pagina' : "pagina's"}.` }
+    }
+    if (from > to) return { ok: false, error: `“${chunk}” begint na het laatste paginanummer.` }
+    parts.push({ from, to })
+  }
+  const sorted = [...parts].sort((left, right) => left.from - right.from)
+  for (let index = 1; index < sorted.length; index += 1) {
+    if (sorted[index].from <= sorted[index - 1].to) {
+      return { ok: false, error: 'De reeksen mogen elkaar niet overlappen.' }
+    }
+  }
+  return { ok: true, parts }
+}
+
 
 function pageSize(doc: PDFDocument, index: number): [number, number] {
   const previous = index > 0 ? doc.getPage(index - 1) : doc.getPageCount() > 0 ? doc.getPage(0) : null

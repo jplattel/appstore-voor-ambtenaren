@@ -62,6 +62,26 @@ th .column-search {
   font-weight: 400;
 }
 
+/* De keuzelijst met waarden staat onder het zoekveld: typen voor een deel van
+   de tekst, of in één keer een waarde uit het bestand kiezen. */
+th .column-value {
+  display: block;
+  width: 100%;
+  min-width: 7rem;
+  margin-top: 0.25rem;
+  padding: 0.25rem 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+/* Het totaal per getalkolom, onder de rijen en niet in de sorteervolgorde. */
+tfoot .totals td {
+  border-top: 2px solid var(--line);
+  border-bottom: 0;
+  font-weight: 600;
+  background: var(--panel);
+}
+
 /* De kolomkop is ook de sorteerkeuze. Hij ziet eruit als een kop, niet als een
    knop, zodat de tabel rustig blijft. */
 button.sort-button {
@@ -102,6 +122,18 @@ button.sort-button:hover {
 
 .actions {
   margin-top: 0.75rem;
+}
+
+/* De twee doorgeefknoppen staan los van de opslaanknoppen: eerst bewaren, dan
+   pas doorgeven. Het label lijnt met de knoppen mee. */
+.actions.handoff {
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.handoff-label {
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 button:disabled,

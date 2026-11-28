@@ -3,15 +3,18 @@ import type { AppMeta } from './appMeta'
 import { AppSettings } from './AppSettings'
 import { BrandHeader } from './BrandHeader'
 import { Help } from './Help'
+import { Shortcuts, type Shortcut } from './Shortcuts'
 import { StoreFooter } from './StoreFooter'
 
 export function AppShell({
   meta,
   help,
+  shortcuts,
   children,
 }: {
   meta: AppMeta
   help?: ComponentChildren
+  shortcuts?: Shortcut[]
   children: ComponentChildren
 }) {
   return (
@@ -32,6 +35,7 @@ export function AppShell({
         </main>
         <StoreFooter />
         <AppSettings meta={meta} />
+        <Shortcuts extra={shortcuts} />
       </div>
     </>
   )

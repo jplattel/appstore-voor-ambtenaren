@@ -17,6 +17,9 @@ export function ImagesHelp() {
           </li>
           <li>Vul bij Pagina's welke pagina's je wilt, of laat het leeg voor alle pagina's.</li>
           <li>Kies Maak afbeeldingen. Daarna kun je ze één voor één of samen opslaan.</li>
+          <li>
+            Met Bewerken bij een afbeelding open je Afbeelding bewerken; die app krijgt het bestand meteen mee.
+          </li>
         </ol>
       </section>
       <section class="panel">

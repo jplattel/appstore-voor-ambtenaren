@@ -1,5 +1,6 @@
 import { downloadBlob, FileButton, Status, useModelReady, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
+import { acceptHandoff } from '@shared/handoff'
 import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { findSensitive, preload } from '../verberg-gegevens/guard'
@@ -71,6 +72,20 @@ export function App() {
       for (const stop of stops) stop()
     }
   }, [])
+
+  /* Een andere app kan deze openen en een document meegeven, bijvoorbeeld een
+     PDF uit PDF bewerken. Het komt in stap 1 te staan, net als een zelf
+     gekozen bestand, en daarna lak je het zoals altijd. */
+  useEffect(
+    () =>
+      acceptHandoff((files) => {
+        const next = files[0]
+        if (!next) return
+        // Meerdere bestanden tegelijk kan deze app niet: het eerste telt.
+        void loadRef.current(next)
+      }),
+    [],
+  )
 
   function resetOutput() {
     setFound([])

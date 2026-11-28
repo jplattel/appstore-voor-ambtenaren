@@ -10,6 +10,10 @@ type BatchOutputsProps = {
   failures: BatchFailure[]
   busy: boolean
   zipName: string
+  /* Een extra knop per resultaat, bijvoorbeeld om het bestand meteen aan een
+     andere app te geven. Zonder deze prop verandert er niets aan het paneel. */
+  onSend?: (result: BatchResult) => void
+  sendLabel?: string
 }
 
 /**
@@ -18,7 +22,15 @@ type BatchOutputsProps = {
  * bij, zodat de browser niet voor elk bestand een aparte download hoeft te
  * openen. De apps bepalen zelf wanneer ze dit paneel tonen.
  */
-export function BatchOutputs({ total, results, failures, busy, zipName }: BatchOutputsProps) {
+export function BatchOutputs({
+  total,
+  results,
+  failures,
+  busy,
+  zipName,
+  onSend,
+  sendLabel = 'Doorgeven',
+}: BatchOutputsProps) {
   if (results.length === 0 && failures.length === 0) return null
   const done = results.length + failures.length
   return (
@@ -30,6 +42,11 @@ export function BatchOutputs({ total, results, failures, busy, zipName }: BatchO
         {results.map((result, index) => (
           <li key={`${result.name}-${index}`}>
             <span class="batch-name">{result.name}</span>
+            {onSend ? (
+              <button type="button" class="secondary" disabled={busy} onClick={() => onSend(result)}>
+                {sendLabel}
+              </button>
+            ) : null}
             <button type="button" class="secondary" onClick={() => downloadBlob(result.blob, result.name)}>
               Bewaar
             </button>

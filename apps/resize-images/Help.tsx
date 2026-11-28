@@ -9,6 +9,7 @@ export function ResizeHelp() {
           <li>Zet een of meer PNG-, JPEG-, WebP- of GIF-bestanden neer. De eerste staat in de editor.</li>
           <li>Pas de breedte of de hoogte aan. Met Verhouding behouden geldt de breedte voor alle foto's en volgt de hoogte de verhouding van elke foto.</li>
           <li>Sla het resultaat op, of bewaar alles in één zip.</li>
+          <li>Met Bewerken bij een resultaat gaat dat bestand meteen naar Afbeelding bewerken.</li>
         </ol>
       </section>
       <section class="panel">

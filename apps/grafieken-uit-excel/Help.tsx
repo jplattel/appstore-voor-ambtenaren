@@ -19,6 +19,10 @@ export function ExcelHelp() {
             Kies bij een grafiek Kopieer om hem meteen in je verslag te plakken, of PNG of SVG om hem op te slaan. Met
             de knoppen onder Opslaan krijg je alle grafieken in één zip.
           </li>
+          <li>
+            Met Bewerken bij een grafiek open je Afbeelding bewerken met de PNG, om er bijvoorbeeld een pijl of een
+            tekst bij te zetten.
+          </li>
         </ol>
       </section>
       <section class="panel">

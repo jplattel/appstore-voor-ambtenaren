@@ -10,6 +10,10 @@ export function TextHelp() {
         </p>
         <ol>
           <li>Plak een tekst of open een TXT-, Markdown-, DOCX- of PDF-bestand.</li>
+          <li>
+            Komt de tekst uit een andere app, zoals een selectie uit CSV bekijken, dan staat hij er al in. Je kunt hem
+            hier meteen aanpassen.
+          </li>
           <li>Bekijk de indruk links in de zijbalk. Groen leest vlot, oranje kan eenvoudiger, rood is nog taai.</li>
           <li>
             Loop de lijsten na: begin bij de langste zinnen. Hak ze in tweeën en vervang ambtelijke woorden door het

@@ -19,6 +19,9 @@ export function SignatureHelp() {
             hem lager. Het voorbeeld laat met ruitjes zien wat doorzichtig is.
           </li>
           <li>Kopieer de handtekening en plak hem in je document, of sla de PNG op.</li>
+          <li>
+            Met Bewerken bij Doorgeven open je Afbeelding bewerken met de PNG, om hem bij te snijden of bij te werken.
+          </li>
         </ol>
       </section>
       <section class="panel">

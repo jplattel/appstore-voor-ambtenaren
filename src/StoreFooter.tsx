@@ -1,4 +1,7 @@
-import site from '../site.json'
+/* Alleen deze drie velden gaan mee de app in. De rest van `site.json` is tekst
+   van de winkel zelf; die hoort niet in een appbestand, want dan zou elke
+   aanpassing aan een tabblad alle apps opnieuw publiceren. */
+import { name as storeName, url as storeUrl, github as storeGithub } from '../site.json'
 import './base.css'
 
 /**
@@ -23,17 +26,17 @@ export function StoreFooter({ subject = 'app' }: { subject?: 'app' | 'store' }) 
     <footer>
       <p>
         {subject === 'app' ? (
-          <>Deze app hoort bij de <a href={site.url}>{site.name}</a>.{' '}</>
+          <>Deze app hoort bij de <a href={storeUrl}>{storeName}</a>.{' '}</>
         ) : (
-          <><a href={site.url}>{site.name}</a>{' '}</>
+          <><a href={storeUrl}>{storeName}</a>{' '}</>
         )}
         <span class="footer-sep" aria-hidden="true">|</span>{' '}
         <a href="https://pilotinformatieautonomie.nl/">Pilot Informatie Autonomie</a>
-        {site.github ? (
+        {storeGithub ? (
           <>
             {' '}
             <span class="footer-sep" aria-hidden="true">|</span>{' '}
-            <a href={`https://github.com/${site.github}`}>Broncode op GitHub</a>
+            <a href={`https://github.com/${storeGithub}`}>Broncode op GitHub</a>
           </>
         ) : null}
         .

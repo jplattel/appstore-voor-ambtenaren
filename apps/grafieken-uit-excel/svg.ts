@@ -30,36 +30,8 @@ export function chartSvg(chart: Chart, width = 960, height = 600): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${font}"><title>${escapeText(chart.title)}</title><rect width="${w}" height="${h}" fill="${paper}"/>${body}</svg>`
 }
 
-/** Zet de SVG om in een PNG. De SVG is vector, dus dit schaalt zonder verlies. */
-export function svgToPng(svg: string, width: number, height: number, scale: number): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }))
-    const image = new Image()
-    image.onload = () => {
-      URL.revokeObjectURL(url)
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.round(width * scale)
-      canvas.height = Math.round(height * scale)
-      const context = canvas.getContext('2d')
-      if (!context) {
-        reject(new Error('Kon geen afbeelding maken.'))
-        return
-      }
-      context.fillStyle = paper
-      context.fillRect(0, 0, canvas.width, canvas.height)
-      context.drawImage(image, 0, 0, canvas.width, canvas.height)
-      canvas.toBlob((blob) => {
-        if (blob) resolve(blob)
-        else reject(new Error('Kon geen PNG maken.'))
-      }, 'image/png')
-    }
-    image.onerror = () => {
-      URL.revokeObjectURL(url)
-      reject(new Error('Kon de grafiek niet als afbeelding maken.'))
-    }
-    image.src = url
-  })
-}
+/* De tekening van de grafiek. Het omzetten naar PNG staat bij de gedeelde
+   onderdelen, want Mbox-statistieken doet hetzelfde met zijn verslag. */
 
 type DrawSeries = { name: string; color: string; values: (number | null)[]; colors?: string[] }
 

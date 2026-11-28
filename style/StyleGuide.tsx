@@ -4,6 +4,7 @@ import { AppSettings, SettingsInfo } from '@shared/AppSettings'
 import { BrandHeader } from '@shared/BrandHeader'
 import { setExampleFiller } from '@shared/exampleFill'
 import { Help } from '@shared/Help'
+import { ShortcutList } from '@shared/Shortcuts'
 import { StoreFooter } from '@shared/StoreFooter'
 import { ThemeSwitch } from '@shared/ThemeSwitch'
 import { useEffect } from 'preact/hooks'
@@ -75,6 +76,24 @@ export function StyleGuide() {
                 </Help>
               </div>
             </header>
+          </section>
+
+          <section class="specimen">
+            <h2>Toetsen</h2>
+            <p class="meta">
+              Elke app opent dit overzicht met <kbd>?</kbd> en sluit het met <kbd>Esc</kbd>. De toetsen van de app staan
+              bovenaan, de algemene eronder. Hier staat de lijst los.
+            </p>
+            <div class="panel">
+              <ShortcutList
+                rows={[
+                  { keys: ['Ctrl', 'Z'], text: 'Een stap terug' },
+                  { keys: ['Ctrl', 'Shift', 'Z'], text: 'Een stap vooruit' },
+                  { keys: ['?'], text: 'Dit overzicht' },
+                  { keys: ['Esc'], text: 'Sluit een venster of paneel' },
+                ]}
+              />
+            </div>
           </section>
 
           <section class="specimen">

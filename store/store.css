@@ -207,6 +207,46 @@ fieldset.pick {
   margin: 0;
 }
 
+/* De regel met bewaarde of laatst geopende apps, boven de werkbalk. Het is een
+   snelweg, geen tweede lijst: kleine ronde links op één regel. */
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin: 0 0 1rem;
+}
+
+.shortcuts-label {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.shortcuts ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shortcuts a {
+  display: inline-block;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--panel);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.shortcuts a:hover {
+  border-color: var(--accent);
+  background: var(--paper);
+}
+
 /* De lege zoekopdracht: geen dood einde, maar een uitnodiging. Gecentreerd en
    met de verwijzingen als lopende tekst, zodat het een terzijde blijft en geen
    tweede werkbalk wordt. */
@@ -602,6 +642,20 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   z-index: 1;
 }
 
+/* De ster: bewaard is een gevulde ster op de accentkleur, niet bewaard blijft
+   een rustige rand, net als de andere knoppen in de groep. */
+.app-actions .button.favourite[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.app-actions .button.favourite[aria-pressed='true']:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: var(--accent-hover);
+}
+
 .app-action-icon {
   flex: none;
   width: 1.05rem;
@@ -934,4 +988,122 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
 
 :root[data-theme='dark'] .card-art[data-art] {
   background: color-mix(in srgb, var(--art) 14%, var(--paper));
+}
+
+/* De kaart op het tabblad Samen. Dunne lijnen en open kaders, net als de
+   tekeningen op de kaarten: geen vlakken, geen schaduw. De pijlen komen uit
+   `src/handoffRoutes.ts`, dus wat hier staat is wat de apps echt doen. */
+.handoff {
+  margin-top: 1.25rem;
+}
+
+.handoff-figure {
+  margin: 0;
+}
+
+.handoff-graph {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--paper);
+}
+
+.handoff-edge {
+  stroke: var(--line);
+  stroke-width: 1.6;
+}
+
+.handoff-edge[data-lit] {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.handoff-arrow {
+  fill: var(--muted);
+}
+
+.handoff-arrow.is-active {
+  fill: var(--accent);
+}
+
+.handoff-node {
+  cursor: pointer;
+}
+
+.handoff-node rect {
+  fill: var(--panel);
+  stroke: var(--line);
+  stroke-width: 1.6;
+}
+
+.handoff-node text {
+  fill: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.handoff-node:hover rect {
+  stroke: var(--accent);
+}
+
+.handoff-node:hover text {
+  fill: var(--accent);
+}
+
+.handoff-node[data-dim] {
+  opacity: 0.4;
+}
+
+.handoff-routes {
+  display: grid;
+  gap: 0.9rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.handoff-routes > li {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--line);
+}
+
+.handoff-routes ul {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.handoff-routes li li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: baseline;
+}
+
+.handoff-from {
+  font-weight: 600;
+}
+
+.handoff-label {
+  color: var(--muted);
+}
+
+.handoff-arrow-glyph {
+  color: var(--accent);
+}
+
+.handoff-alone {
+  margin: 1.25rem 0 0;
+  color: var(--muted);
+}
+
+.handoff-alone strong {
+  color: var(--ink);
 }

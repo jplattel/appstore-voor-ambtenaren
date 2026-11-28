@@ -1,6 +1,6 @@
 import builtOn from 'virtual:built'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import site from '../site.json'
+import { github as storeGithub } from '../site.json'
 import { appStage, type AppMeta, type AppStage } from './appMeta'
 import { codeFingerprint } from './fingerprint'
 import { ThemeSwitch } from './ThemeSwitch'
@@ -127,6 +127,9 @@ export function SettingsInfo({ meta }: { meta?: Info }) {
         <span>Donker thema</span>
         <ThemeSwitch compact />
       </div>
+      <p class="meta">
+        Druk op <kbd>?</kbd> voor het overzicht van de toetsen.
+      </p>
       <dl class="settings-list">
         {stage ? (
           <div>
@@ -170,9 +173,9 @@ export function SettingsInfo({ meta }: { meta?: Info }) {
           site.
         </p>
       ) : null}
-      {site.github ? (
+      {storeGithub ? (
         <p class="settings-link">
-          <a href={`https://github.com/${site.github}`}>Repository</a>
+          <a href={`https://github.com/${storeGithub}`}>Repository</a>
         </p>
       ) : null}
     </>

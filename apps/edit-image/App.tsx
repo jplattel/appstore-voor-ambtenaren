@@ -1,5 +1,16 @@
-import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, useUndoKeys, type Notice } from '@shared/_components'
+import {
+  downloadBlob,
+  DropZone,
+  FileButton,
+  Sidebar,
+  SidebarSection,
+  Status,
+  useUndoKeys,
+  zipFiles,
+  type Notice,
+} from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
+import { acceptHandoff, openInApp } from '@shared/handoff'
 import { sampleImage } from '@shared/sampleImage'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import './edit.css'
@@ -10,11 +21,13 @@ import {
   defaultThickness,
   detectImage,
   exportEdit,
+  flipCrop,
   flipMarks,
   flipShapes,
   inks,
   loadImage,
   markFromPoints,
+  maxSide,
   neutral,
   outputName,
   outputOf,
@@ -24,6 +37,7 @@ import {
   shapeFromPoints,
   sizeError,
   suggestedOutput,
+  turnCrop,
   turnMarks,
   turnQuarter,
   turnShapes,
@@ -48,10 +62,13 @@ export function App() {
   const [shapes, setShapes] = useState<Shape[]>([])
   const [draft, setDraft] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null)
   const [tool, setTool] = useState<Tool>('blur')
+  const [cropRatio, setCropRatio] = useState<number | null>(null)
   const [blurStrength, setBlurStrength] = useState(defaultBlur)
   const [ink, setInk] = useState<string>(defaultInk)
   const [thickness, setThickness] = useState(defaultThickness)
   const [label, setLabel] = useState('Tekst')
+  const [batchFiles, setBatchFiles] = useState<File[]>([])
+  const [batchProgress, setBatchProgress] = useState('')
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
@@ -64,16 +81,32 @@ export function App() {
   busyRef.current = busy
   stateRef.current = { edit, marks, shapes, blurStrength, thickness, ink, label, output, quality }
   useUndoKeys(undo, redo)
+  /* Een andere app kan deze openen en meteen een of meer afbeeldingen meegeven.
+     De eerste komt in het werkvlak, de rest staat klaar voor het recept. */
+  useEffect(
+    () =>
+      acceptHandoff((files) => {
+        const [first, ...rest] = files
+        if (!first) return
+        void loadFile(asFileList(first)).then((loaded) => {
+          if (loaded && rest.length > 0) setBatchFiles(rest)
+        })
+      }),
+    [],
+  )
   const selected = outputOf(output)
   const problem = image ? sizeError(edit.width, edit.height) : null
   const draftMark =
     draft && isCover(tool) ? markFromPoints({ x: draft.x1, y: draft.y1 }, { x: draft.x2, y: draft.y2 }, tool) : null
   const visibleMarks = draftMark && draftMark.w > 0 && draftMark.h > 0 ? [...marks, draftMark] : marks
   const draftShape =
-    draft && !isCover(tool)
+    draft && !isCover(tool) && tool !== 'crop'
       ? shapeFromPoints({ x: draft.x1, y: draft.y1 }, { x: draft.x2, y: draft.y2 }, tool, ink, label.trim() || 'Tekst')
       : null
   const visibleShapes = draftShape ? [...shapes, draftShape] : shapes
+  // Het sleepkader van het bijsnijden staat op het voorbeeld zelf, bovenop het
+  // beeld dat er dan al bijgesneden uitziet.
+  const cropOverlay = tool === 'crop' && draft ? draft : null
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current
@@ -91,8 +124,9 @@ export function App() {
       true,
       visibleShapes,
       thickness,
+      cropOverlay,
     )
-  }, [preview, edit, output, problem, visibleMarks, blurStrength, visibleShapes, thickness])
+  }, [preview, edit, output, problem, visibleMarks, blurStrength, visibleShapes, thickness, cropOverlay])
 
   useEffect(
     () =>
@@ -219,6 +253,7 @@ export function App() {
       quarter: turnQuarter(current.quarter, direction),
       width: current.height,
       height: current.width,
+      crop: turnCrop(current.crop, direction),
     }))
     setMarks((current) => turnMarks(current, direction))
     setShapes((current) => turnShapes(current, direction))
@@ -228,7 +263,9 @@ export function App() {
   function flip(axis: 'x' | 'y') {
     remember()
     setEdit((current) =>
-      axis === 'x' ? { ...current, flipX: !current.flipX } : { ...current, flipY: !current.flipY },
+      axis === 'x'
+        ? { ...current, flipX: !current.flipX, crop: flipCrop(current.crop, axis) }
+        : { ...current, flipY: !current.flipY, crop: flipCrop(current.crop, axis) },
     )
     setMarks((current) => flipMarks(current, axis))
     setShapes((current) => flipShapes(current, axis))
@@ -284,6 +321,108 @@ export function App() {
     setShapes([])
     setDraft(null)
     setTool('blur')
+  }
+
+  /* De bewerkte afbeelding aan PDF bewerken geven, die er een pagina van
+     maakt. Zo voeg je een bewerkte foto of scan bij een document zonder eerst
+     op te slaan en weer te kiezen. */
+  async function handOffPdf() {
+    if (!file || !image || busyRef.current) return
+    if (problem) {
+      setNotice({ kind: 'error', text: problem })
+      return
+    }
+    setBusy(true)
+    setNotice(null)
+    try {
+      const blob = await exportEdit(image, edit, 'image/png', 1, marks, blurStrength, shapes, thickness)
+      const name = outputName(file.name, 'png')
+      const outcome = await openInApp('edit-pdf', [new File([blob], name, { type: 'image/png' })])
+      if (outcome === 'sent') {
+        setNotice({ kind: 'success', text: `${name} is naar PDF bewerken gestuurd.` })
+      } else if (outcome === 'same-tab') {
+        // De andere app staat nu in deze tab; een melding is niet meer te zien.
+        return
+      } else {
+        setNotice({
+          kind: 'warning',
+          text: 'Kon de afbeelding niet doorgeven. Open PDF bewerken zelf en kies de afbeelding daar.',
+        })
+      }
+    } catch (cause) {
+      setNotice({
+        kind: 'error',
+        text: cause instanceof Error ? cause.message : 'Kon de afbeelding niet doorgeven.',
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /* Hetzelfde recept op meer afbeeldingen: draaien, kleur, vlakken, tekenen en
+     het kader. De breedte en hoogte schalen mee met de foto, zodat een recept
+     van een grote foto ook op een kleine past. */
+  async function applyBatch() {
+    if (!file || !image || busyRef.current || batchFiles.length === 0) return
+    if (problem) {
+      setNotice({ kind: 'error', text: problem })
+      return
+    }
+    setBusy(true)
+    setNotice(null)
+    const results: { name: string; blob: Blob }[] = []
+    const failed: string[] = []
+    try {
+      for (let index = 0; index < batchFiles.length; index += 1) {
+        const item = batchFiles[index]
+        setBatchProgress(`Afbeelding ${index + 1} van ${batchFiles.length}…`)
+        if (!detectImage(item)) {
+          failed.push(item.name)
+          continue
+        }
+        try {
+          const loaded = await loadImage(item)
+          const width = Math.max(
+            1,
+            Math.min(maxSide, Math.round((loaded.naturalWidth * edit.width) / image.naturalWidth)),
+          )
+          const height = Math.max(
+            1,
+            Math.min(maxSide, Math.round((loaded.naturalHeight * edit.height) / image.naturalHeight)),
+          )
+          const scaled = { ...edit, width, height }
+          let blob = await exportEdit(loaded, scaled, selected.mime, quality / 100, marks, blurStrength, shapes, thickness)
+          let extension = selected.extension
+          if (selected.id === 'webp' && blob.type !== 'image/webp') {
+            blob = await exportEdit(loaded, scaled, 'image/png', 1, marks, blurStrength, shapes, thickness)
+            extension = 'png'
+          }
+          results.push({ name: outputName(item.name, extension), blob })
+        } catch {
+          failed.push(item.name)
+        }
+      }
+      if (results.length === 0) {
+        setNotice({ kind: 'error', text: 'Kon geen van de gekozen afbeeldingen bewerken.' })
+        return
+      }
+      const stem = file.name.replace(/\.[^.]+$/, '') || 'afbeelding'
+      const zipName = `${stem}-bewerkt.zip`
+      downloadBlob(await zipFiles(results), zipName)
+      setNotice({
+        kind: failed.length ? 'warning' : 'success',
+        text: `${zipName} opgeslagen, met ${results.length} ${results.length === 1 ? 'afbeelding' : 'afbeeldingen'}.${failed.length ? ` Niet gelukt: ${failed.join(', ')}.` : ''}`,
+      })
+      setBatchFiles([])
+    } catch (cause) {
+      setNotice({
+        kind: 'error',
+        text: cause instanceof Error ? cause.message : 'Kon de afbeeldingen niet bewerken.',
+      })
+    } finally {
+      setBatchProgress('')
+      setBusy(false)
+    }
   }
 
   function remember() {
@@ -370,6 +509,11 @@ export function App() {
     if (!start || !canvas) return
     const end = pointOf(event, canvas)
     if (!end) return
+    if (tool === 'crop' && cropRatio) {
+      const box = canvas.getBoundingClientRect()
+      setDraft({ x1: start.x, y1: start.y, ...snapCorner(start, end, cropRatio, box.width, box.height) })
+      return
+    }
     setDraft({ x1: start.x, y1: start.y, x2: end.x, y2: end.y })
   }
 
@@ -377,6 +521,22 @@ export function App() {
     const start = dragRef.current
     dragRef.current = null
     const canvas = canvasRef.current
+    if (tool === 'crop') {
+      // Het kader blijft staan tot je op Toepassen of Annuleren kiest.
+      if (!start || !canvas) {
+        setDraft(null)
+        return
+      }
+      const end = pointOf(event, canvas)
+      if (!end) return
+      const box = canvas.getBoundingClientRect()
+      setDraft(
+        cropRatio
+          ? { x1: start.x, y1: start.y, ...snapCorner(start, end, cropRatio, box.width, box.height) }
+          : { x1: start.x, y1: start.y, x2: end.x, y2: end.y },
+      )
+      return
+    }
     setDraft(null)
     if (!start || !canvas) return
     const end = pointOf(event, canvas)
@@ -399,6 +559,43 @@ export function App() {
 
   function cancelDrag() {
     dragRef.current = null
+    setDraft(null)
+  }
+
+  function applyCrop() {
+    const box = cropBoxOf(draft)
+    if (!box) return
+    remember()
+    setEdit((current) => {
+      // Bovenop een eerder kader: het nieuwe kader valt binnen wat je nu ziet.
+      const base = current.crop ?? { x: 0, y: 0, w: 1, h: 1 }
+      return {
+        ...current,
+        crop: {
+          x: base.x + box.x * base.w,
+          y: base.y + box.y * base.h,
+          w: box.w * base.w,
+          h: box.h * base.h,
+        },
+        width: Math.max(1, Math.min(maxSide, Math.round(current.width * box.w))),
+        height: Math.max(1, Math.min(maxSide, Math.round(current.height * box.h))),
+      }
+    })
+    setDraft(null)
+  }
+
+  function clearCrop() {
+    if (!edit.crop) return
+    remember()
+    setEdit((current) => {
+      if (!current.crop) return current
+      return {
+        ...current,
+        crop: null,
+        width: Math.max(1, Math.min(maxSide, Math.round(current.width / current.crop.w))),
+        height: Math.max(1, Math.min(maxSide, Math.round(current.height / current.crop.h))),
+      }
+    })
     setDraft(null)
   }
 
@@ -583,6 +780,52 @@ export function App() {
                 </>
               ) : null}
             </SidebarSection>
+            <SidebarSection title="Bijsnijden">
+              <div class="actions" role="group" aria-label="Verhouding van het kader">
+                {cropRatios.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={tool === 'crop' && cropRatio === item.value}
+                    class={tool === 'crop' && cropRatio === item.value ? undefined : 'secondary'}
+                    onClick={() => {
+                      setTool('crop')
+                      setCropRatio(item.value)
+                      setDraft(null)
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <p class="meta">
+                {tool === 'crop' && draft
+                  ? 'Kies Toepassen om dit deel te bewaren.'
+                  : 'Sleep een kader over de foto. Met een vaste verhouding blijft het kader vierkant of breed.'}
+              </p>
+              <div class="actions">
+                <button type="button" disabled={tool !== 'crop' || !cropBoxOf(draft)} onClick={applyCrop}>
+                  Toepassen
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={tool !== 'crop' || !draft}
+                  onClick={() => setDraft(null)}
+                >
+                  Annuleren
+                </button>
+                <button type="button" class="secondary" disabled={!edit.crop} onClick={clearCrop}>
+                  Hele foto
+                </button>
+              </div>
+              {edit.crop ? (
+                <p class="meta">
+                  Bijgesneden: {Math.round(edit.crop.w * 100)}% breed en {Math.round(edit.crop.h * 100)}% hoog van het
+                  kader.
+                </p>
+              ) : null}
+            </SidebarSection>
             <SidebarSection title="Draaien en spiegelen">
               <div class="actions" role="group" aria-label="Draaien en spiegelen">
                 <button type="button" class="secondary" disabled={busy} onClick={() => turn(-1)}>
@@ -736,6 +979,44 @@ export function App() {
                 </button>
               </div>
             </SidebarSection>
+            <SidebarSection title="Doorgeven">
+              <p class="actions">
+                <button type="button" class="secondary" disabled={busy || !!problem} onClick={() => void handOffPdf()}>
+                  Naar PDF
+                </button>
+              </p>
+              <p class="meta">Opent PDF bewerken en zet deze afbeelding op een pagina, zonder eerst op te slaan.</p>
+            </SidebarSection>
+            <SidebarSection title="Op meer afbeeldingen">
+              <p class="meta">
+                Dezelfde draai, kleur, vlakken, tekening en hetzelfde kader op andere foto's. Breedte en hoogte schalen
+                mee met elke foto.
+              </p>
+              <div class="actions">
+                <FileButton
+                  secondary
+                  multiple
+                  accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
+                  onFiles={(files) => setBatchFiles([...(files ?? [])])}
+                >
+                  Kies afbeeldingen
+                </FileButton>
+                <button
+                  type="button"
+                  disabled={busy || batchFiles.length === 0 || !!problem}
+                  onClick={() => void applyBatch()}
+                >
+                  Recept toepassen
+                </button>
+              </div>
+              {batchFiles.length > 0 ? (
+                <p class="meta">
+                  {batchFiles.length} gekozen: {batchFiles.map((item) => item.name).join(', ')}.
+                </p>
+              ) : null}
+              {batchProgress ? <p class="meta">{batchProgress}</p> : null}
+              <p class="meta">Het resultaat gaat als zip met -bewerkt in de naam.</p>
+            </SidebarSection>
           </Sidebar>
         </div>
       ) : null}
@@ -780,7 +1061,62 @@ function Slider({
   )
 }
 
-type Tool = 'blur' | 'black' | ShapeKind
+type Tool = 'blur' | 'black' | ShapeKind | 'crop'
+
+const cropRatios: { id: string; label: string; value: number | null }[] = [
+  { id: 'free', label: 'Vrij', value: null },
+  { id: 'square', label: '1:1', value: 1 },
+  { id: 'four', label: '4:3', value: 4 / 3 },
+  { id: 'wide', label: '16:9', value: 16 / 9 },
+]
+
+/* Het sleepkader omzetten naar een deel van het beeld. Een streepje van twee
+   procent telt niet: dan was het een klik en geen sleep. */
+function cropBoxOf(draft: { x1: number; y1: number; x2: number; y2: number } | null) {
+  if (!draft) return null
+  const x = Math.min(draft.x1, draft.x2)
+  const y = Math.min(draft.y1, draft.y2)
+  const w = Math.abs(draft.x2 - draft.x1)
+  const h = Math.abs(draft.y2 - draft.y1)
+  if (w < 0.02 || h < 0.02) return null
+  return { x, y, w, h }
+}
+
+/* Met een vaste verhouding groeit het kader mee met de kant die je het verst
+   sleept, in pixels gemeten zodat 1:1 ook echt vierkant is. Aan de rand van de
+   foto krimpt het geheel mee in plaats van uit verhouding te raken. */
+function snapCorner(
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+  ratio: number,
+  boxWidth: number,
+  boxHeight: number,
+) {
+  if (boxWidth < 1 || boxHeight < 1) return { x2: end.x, y2: end.y }
+  const dx = (end.x - start.x) * boxWidth
+  const dy = (end.y - start.y) * boxHeight
+  const signX = dx < 0 ? -1 : 1
+  const signY = dy < 0 ? -1 : 1
+  let width = Math.abs(dx)
+  let height = Math.abs(dy)
+  if (width < 2 || height < 2) return { x2: end.x, y2: end.y }
+  if (width / height > ratio) height = width / ratio
+  else width = height * ratio
+  const roomX = (signX > 0 ? 1 - start.x : start.x) * boxWidth
+  const roomY = (signY > 0 ? 1 - start.y : start.y) * boxHeight
+  if (width > roomX) {
+    width = roomX
+    height = width / ratio
+  }
+  if (height > roomY) {
+    height = roomY
+    width = height * ratio
+  }
+  return {
+    x2: start.x + (signX * width) / boxWidth,
+    y2: start.y + (signY * height) / boxHeight,
+  }
+}
 
 type Snapshot = {
   edit: Adjustments
@@ -816,6 +1152,7 @@ function caption(name: string, image: HTMLImageElement, edit: Adjustments, markC
   if (edit.flipY) notes.push('verticaal gespiegeld')
   if (markCount === 1) notes.push('1 vlak afgedekt')
   if (markCount > 1) notes.push(`${markCount} vlakken afgedekt`)
+  if (edit.crop) notes.push('bijgesneden')
   if (shapeCount === 1) notes.push('1 tekening')
   if (shapeCount > 1) notes.push(`${shapeCount} tekeningen`)
   const extra = notes.length ? ` (${notes.join(', ')})` : ''

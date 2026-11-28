@@ -1,3 +1,4 @@
+import { pdfSafe } from '@shared/_components'
 import { Document, Packer, Paragraph, TextRun } from 'docx'
 import JSZip from 'jszip'
 import mammoth from 'mammoth'
@@ -240,19 +241,6 @@ function wrapPdfLines(text: string, widthOf: (line: string) => number, maxWidth:
     if (current) lines.push(current)
   }
   return lines.length > 0 ? lines : ['']
-}
-
-function pdfSafe(text: string) {
-  return text
-    .replaceAll('\u2018', "'")
-    .replaceAll('\u2019', "'")
-    .replaceAll('\u201c', '"')
-    .replaceAll('\u201d', '"')
-    .replaceAll('\u2013', '-')
-    .replaceAll('\u2014', '-')
-    .replaceAll('\u2026', '...')
-    .replaceAll('\u20ac', 'EUR')
-    .replace(/[^\x20-\x7e\u00a0-\u00ff]/g, '?')
 }
 
 function slideNumber(name: string) {

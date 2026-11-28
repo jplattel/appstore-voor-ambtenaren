@@ -41,13 +41,13 @@ function readPages(pages) {
     if (typeof page.label !== 'string' || page.label.trim() === '') {
       throw new Error(`${where} needs a label`)
     }
-    if (page.kind !== undefined && page.kind !== 'apps' && page.kind !== 'idea') {
-      throw new Error(`${where} kind must be "apps" or "idea"`)
+    if (page.kind !== undefined && page.kind !== 'apps' && page.kind !== 'idea' && page.kind !== 'graph') {
+      throw new Error(`${where} kind must be "apps", "idea" or "graph"`)
     }
     if (page.digests !== undefined && typeof page.digests !== 'boolean') {
       throw new Error(`${where} digests must be true or false`)
     }
-    if (page.kind === undefined) {
+    if (page.kind === undefined || page.kind === 'graph') {
       if (typeof page.heading !== 'string' || page.heading.trim() === '') {
         throw new Error(`${where} needs a heading`)
       }

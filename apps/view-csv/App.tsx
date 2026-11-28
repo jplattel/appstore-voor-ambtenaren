@@ -1,8 +1,11 @@
 import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
+import { openInApp } from '@shared/handoff'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import './csv.css'
 import {
+  columnTotal,
+  columnValues,
   delimiterLabel,
   detectDelimiter,
   matchingRows,
@@ -11,18 +14,29 @@ import {
   selectionTable,
   sortRows,
   toDelimited,
+  toTextTable,
   type Delimiter,
   type Table,
 } from './parse'
+import { tablePdf } from './tablePdf'
 import { rowsToXlsx } from './xlsx'
 
 const visibleCap = 200
+const totalFormat = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 2 })
+const countFormat = new Intl.NumberFormat('nl-NL')
 const example = `naam;straat;plaats;telefoon
 Jan de Vries;Kerkstraat 12;Utrecht;06-12345678
 Marie Bakker;Dam 1;Amsterdam;020-1234567`
 
 type Loaded = { name: string; text: string }
 type Sort = { column: number; direction: 1 | -1 }
+type CsvDelimiter = ';' | ',' | '\t'
+
+const csvDelimiters: { value: CsvDelimiter; label: string }[] = [
+  { value: ';', label: 'Puntkomma' },
+  { value: ',', label: 'Komma' },
+  { value: '\t', label: 'Tab' },
+]
 
 export function App() {
   const [fileName, setFileName] = useState<string | null>(null)
@@ -32,10 +46,13 @@ export function App() {
   const [sort, setSort] = useState<Sort | null>(null)
   const [included, setIncluded] = useState<boolean[]>([])
   const [filters, setFilters] = useState<string[]>([])
+  const [valueFilters, setValueFilters] = useState<string[]>([])
   const [picked, setPicked] = useState<number[]>([])
   const [copyText, setCopyText] = useState<string | null>(null)
+  const [csvDelimiter, setCsvDelimiter] = useState<CsvDelimiter>(';')
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
+  const [pdfBusy, setPdfBusy] = useState(false)
   const busyRef = useRef(false)
   busyRef.current = busy
 
@@ -51,6 +68,7 @@ export function App() {
         setHeader(true)
         setIncluded(next.header.map((_, index) => index !== phone))
         setFilters(next.header.map(() => ''))
+        setValueFilters(next.header.map(() => ''))
         setSort(null)
         setPicked(next.rows.map((_, index) => index))
         setCopyText(null)
@@ -100,6 +118,7 @@ export function App() {
     setSort(null)
     setIncluded(next.table.header.map(() => true))
     setFilters(next.table.header.map(() => ''))
+    setValueFilters(next.table.header.map(() => ''))
     setPicked(next.table.rows.map((_, index) => index))
     setCopyText(null)
     const parts = [`${accepted[0].name} gebruikt ${delimiterLabel(nextDelimiter).toLowerCase()} als scheiding.`]
@@ -118,6 +137,7 @@ export function App() {
     setSort(null)
     setIncluded(next.header.map(() => true))
     setFilters(next.header.map(() => ''))
+    setValueFilters(next.header.map(() => ''))
     setPicked(next.rows.map((_, index) => index))
     setCopyText(null)
   }
@@ -147,7 +167,10 @@ export function App() {
   }
 
   function toggleColumn(index: number) {
-    if (included[index]) setFilters((current) => current.map((item, itemIndex) => (itemIndex === index ? '' : item)))
+    if (included[index]) {
+      setFilters((current) => current.map((item, itemIndex) => (itemIndex === index ? '' : item)))
+      setValueFilters((current) => current.map((item, itemIndex) => (itemIndex === index ? '' : item)))
+    }
     setIncluded((current) => current.map((item, itemIndex) => (itemIndex === index ? !item : item)))
   }
 
@@ -155,8 +178,13 @@ export function App() {
     setFilters((current) => current.map((item, itemIndex) => (itemIndex === index ? value : item)))
   }
 
+  function setValueFilter(index: number, value: string) {
+    setValueFilters((current) => current.map((item, itemIndex) => (itemIndex === index ? value : item)))
+  }
+
   function clearFilters() {
     setFilters(table ? table.header.map(() => '') : [])
+    setValueFilters(table ? table.header.map(() => '') : [])
   }
 
   function toggleRow(index: number) {
@@ -207,7 +235,7 @@ export function App() {
     setBusy(true)
     try {
       const blob = await rowsToXlsx(rows)
-      const name = `${fileName.replace(/\.[^.]+$/, '') || 'selectie'}.xlsx`
+      const name = `${fileStem(fileName)}.xlsx`
       downloadBlob(blob, name)
       setNotice({ kind: 'success', text: `${name} opgeslagen.` })
     } catch (cause) {
@@ -220,20 +248,128 @@ export function App() {
     }
   }
 
+  /* Alleen de gekozen rijen en kolommen, in de volgorde van het scherm. De
+     kop mee, net als bij het xlsx-bestand: dan is het bestand meteen weer te
+     openen als tabel. De BOM laat Excel de é en de ë goed lezen. */
+  function saveCsv() {
+    const rows = chosenRows()
+    if (!rows || !fileName) return
+    const text = toDelimited(rows, csvDelimiter)
+    const name = `${fileStem(fileName)}-selectie.csv`
+    downloadBlob(new Blob(['\ufeff', text], { type: 'text/csv;charset=utf-8' }), name)
+    setNotice({
+      kind: 'success',
+      text: `${name} opgeslagen, met ${csvDelimiters.find((item) => item.value === csvDelimiter)?.label.toLowerCase()} als scheiding.`,
+    })
+  }
+
+  /* De gekozen rijen en kolommen als A4-tabel. Eerst maken, dan kiezen wat
+     ermee gebeurt: bewaren of meteen doorgeven. */
+  async function buildPdf() {
+    const rows = chosenRows()
+    if (!rows || !fileName || !table) return null
+    setPdfBusy(true)
+    setNotice(null)
+    try {
+      const columns = rows[0]?.length ?? 0
+      return await tablePdf({
+        title: fileName,
+        note: `${countFormat.format(picked.length)} van ${countFormat.format(table.rows.length)} rijen · ${countFormat.format(columns)} ${columns === 1 ? 'kolom' : 'kolommen'}`,
+        rows,
+      })
+    } catch (cause) {
+      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de PDF niet maken.' })
+      return null
+    } finally {
+      setPdfBusy(false)
+    }
+  }
+
+  async function savePdf() {
+    const report = await buildPdf()
+    if (!report) return
+    const name = `${fileStem(fileName ?? '')}-selectie.pdf`
+    downloadBlob(report.blob, name)
+    setNotice({ kind: 'success', text: `${name} opgeslagen.${report.note ? ` ${report.note}` : ''}` })
+  }
+
+  /* De PDF als pagina in PDF bewerken, om hem bij een brief te leggen of te
+     splitsen. Eerst bewaren hoeft niet. */
+  async function handOffPdf() {
+    const report = await buildPdf()
+    if (!report) return
+    const name = `${fileStem(fileName ?? '')}-selectie.pdf`
+    const outcome = await openInApp('edit-pdf', [new File([report.blob], name, { type: 'application/pdf' })])
+    if (outcome === 'sent') {
+      setNotice({ kind: 'success', text: `De selectie is naar PDF bewerken gestuurd als ${name}.` })
+    } else if (outcome === 'same-tab') {
+      // De andere app staat nu in deze tab; een melding is niet meer te zien.
+      return
+    } else {
+      setNotice({
+        kind: 'warning',
+        text: 'Kon de selectie niet doorgeven. Kies Opslaan als PDF en open het bestand daar.',
+      })
+    }
+  }
+
+  /* De selectie als platte tekst: één regel per rij, de kolommen uitgelijnd.
+     Zo gaat dezelfde inhoud mee naar een tekstvak, een mail of een andere app. */
+  function saveText() {
+    const rows = chosenRows()
+    if (!rows || !fileName) return
+    const name = `${fileStem(fileName)}-selectie.txt`
+    downloadBlob(new Blob([`${toTextTable(rows)}\n`], { type: 'text/plain;charset=utf-8' }), name)
+    setNotice({ kind: 'success', text: `${name} opgeslagen, één regel per rij.` })
+  }
+
+  async function handOffText() {
+    const rows = chosenRows()
+    if (!rows || !fileName) return
+    const name = `${fileStem(fileName)}-selectie.txt`
+    const text = `${toTextTable(rows)}\n`
+    const outcome = await openInApp('tekst-niveau-checken', [new File([text], name, { type: 'text/plain' })])
+    if (outcome === 'sent') {
+      setNotice({ kind: 'success', text: `De selectie is naar Tekstniveau checken gestuurd als ${name}.` })
+    } else if (outcome === 'same-tab') {
+      return
+    } else {
+      setNotice({
+        kind: 'warning',
+        text: 'Kon de selectie niet doorgeven. Kies Opslaan als tekst en open het bestand daar.',
+      })
+    }
+  }
+
   const indexes = useMemo(() => (table ? table.rows.map((_, index) => index) : []), [table])
   const ordered = useMemo(
     () => (table && sort ? sortRows(table, indexes, sort.column, sort.direction) : indexes),
     [table, indexes, sort],
   )
-  const foundSet = useMemo(() => new Set(table ? matchingRows(table, filters) : []), [table, filters])
+  const foundSet = useMemo(
+    () => new Set(table ? matchingRows(table, filters, valueFilters) : []),
+    [table, filters, valueFilters],
+  )
   const found = useMemo(() => ordered.filter((index) => foundSet.has(index)), [ordered, foundSet])
   const pickedOrdered = useMemo(() => ordered.filter((index) => pickedSet.has(index)), [ordered, pickedSet])
-  const filtering = filters.some((value) => value.trim() !== '')
+  /* Per kolom de keuzelijst met waarden, en het totaal van de rijen die nu
+     gevonden zijn. Een kolom zonder getallen krijgt geen totaal. */
+  const valueOptions = useMemo(
+    () => (table ? table.header.map((_, index) => columnValues(table, index)) : []),
+    [table],
+  )
+  const totals = useMemo(
+    () => (table ? table.header.map((_, index) => columnTotal(table, index, found)) : []),
+    [table, found],
+  )
+  const hasTotals = totals.some((total) => total !== null)
+  const filtering = filters.some((value) => value.trim() !== '') || valueFilters.some((value) => value !== '')
   const visible = found.slice(0, visibleCap)
   const foundAllPicked = found.length > 0 && found.every((index) => pickedSet.has(index))
   const foundSomePicked = found.some((index) => pickedSet.has(index))
   const columnCount = included.filter(Boolean).length
   const canExport = table !== null && picked.length > 0 && columnCount > 0
+  const saving = busy || pdfBusy
 
   return (
     <div class="stack">
@@ -311,6 +447,21 @@ export function App() {
                           aria-label={`Zoek in ${name || `kolom ${index + 1}`}`}
                           onInput={(event) => setFilter(index, event.currentTarget.value)}
                         />
+                        {valueOptions[index] ? (
+                          <select
+                            class="column-value"
+                            value={valueFilters[index] ?? ''}
+                            aria-label={`Kies een waarde in ${name || `kolom ${index + 1}`}`}
+                            onChange={(event) => setValueFilter(index, event.currentTarget.value)}
+                          >
+                            <option value="">Alle waarden</option>
+                            {valueOptions[index]?.map((value) => (
+                              <option key={value} value={value}>
+                                {value}
+                              </option>
+                            ))}
+                          </select>
+                        ) : null}
                       </th>
                     ) : null,
                   )}
@@ -338,8 +489,29 @@ export function App() {
                   </tr>
                 ) : null}
               </tbody>
+              {hasTotals ? (
+                <tfoot>
+                  <tr class="totals">
+                    <td />
+                    {table.header.map((name, index) => {
+                      if (!included[index]) return null
+                      const total = totals[index]
+                      return (
+                        <td key={index} title={name ? `Totaal van ${name}` : undefined}>
+                          {total === null ? '' : totalFormat.format(total)}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                </tfoot>
+              ) : null}
             </table>
           </div>
+          {hasTotals ? (
+            <p class="meta">
+              Onder de tabel staat het totaal per getalkolom, over {filtering ? 'de gevonden' : 'alle'} rijen.
+            </p>
+          ) : null}
           {filtering ? (
             <p class="meta" aria-live="polite">
               {found.length === 0
@@ -386,6 +558,44 @@ export function App() {
             <button type="button" class="secondary" disabled={!canExport || busy} onClick={() => void saveXlsx()}>
               {busy ? 'Bezig…' : 'Opslaan als xlsx'}
             </button>
+            <button type="button" class="secondary" disabled={!canExport} onClick={saveCsv}>
+              Opslaan als CSV
+            </button>
+            <label class="choice">
+              Scheiding in CSV
+              <select
+                value={csvDelimiter}
+                onChange={(event) => setCsvDelimiter(event.currentTarget.value as CsvDelimiter)}
+              >
+                {csvDelimiters.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" class="secondary" disabled={!canExport || saving} onClick={() => void savePdf()}>
+              {pdfBusy ? 'Bezig…' : 'Opslaan als PDF'}
+            </button>
+            <button type="button" class="secondary" disabled={!canExport || saving} onClick={saveText}>
+              Opslaan als tekst
+            </button>
+          </p>
+          {/* De PDF en de tekst gaan ook rechtstreeks naar een app die ermee
+              verder werkt, zonder eerst op te slaan. */}
+          <p class="actions handoff">
+            <span class="handoff-label">Doorgeven</span>
+            <button
+              type="button"
+              class="secondary"
+              disabled={!canExport || saving}
+              onClick={() => void handOffPdf()}
+            >
+              Naar PDF bewerken
+            </button>
+            <button type="button" class="secondary" disabled={!canExport || saving} onClick={() => void handOffText()}>
+              Taalniveau checken
+            </button>
           </p>
           {copyText ? <textarea rows={6} readOnly value={copyText} /> : null}
         </section>
@@ -393,6 +603,12 @@ export function App() {
       <Status notice={notice} />
     </div>
   )
+}
+
+/* De naam zonder extentie, voor de bestanden die deze app maakt. */
+function fileStem(name: string) {
+  const stem = name.replace(/\.[^.]+$/, '').trim()
+  return stem || 'selectie'
 }
 
 function isCsv(file: File) {

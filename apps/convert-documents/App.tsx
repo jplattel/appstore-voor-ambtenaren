@@ -1,5 +1,6 @@
 import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
+import { openInApp } from '@shared/handoff'
 import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { convertDocument, zipFiles } from './convert'
@@ -161,6 +162,35 @@ export function App() {
     setNotice(null)
   }
 
+  /* Een omgezet bestand meteen aan een andere app geven, zonder eerst op te
+     slaan. PDF bewerken werkt verder aan de pagina's; Zwart lakken haalt de
+     persoonsgegevens eruit voordat het bestand ergens heen gaat. */
+  async function handOff(item: ConvertedItem, slug: string, app: string) {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(true)
+    setNotice(null)
+    try {
+      const outcome = await openInApp(slug, [new File([item.blob], item.name, { type: item.format.mime })])
+      if (outcome === 'sent') {
+        setNotice({ kind: 'success', text: `${item.name} is naar ${app} gestuurd.` })
+      } else if (outcome === 'same-tab') {
+        // De andere app staat nu in deze tab; een melding is niet meer te zien.
+        return
+      } else {
+        setNotice({
+          kind: 'warning',
+          text: `Kon het bestand niet doorgeven. Open ${app} zelf en kies het bestand daar.`,
+        })
+      }
+    } catch (cause) {
+      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon het bestand niet doorgeven.' })
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
+  }
+
   function choose(output: OutputId) {
     setChoice(output)
     resetResult()
@@ -309,6 +339,28 @@ export function App() {
                       {result.items.length > 1 ? (
                         <button type="button" class="secondary" onClick={() => save(item)}>
                           Download dit bestand
+                        </button>
+                      ) : null}
+                      {item.format.id === 'pdf' ? (
+                        <button
+                          type="button"
+                          class="secondary"
+                          disabled={busy}
+                          onClick={() => void handOff(item, 'edit-pdf', 'PDF bewerken')}
+                        >
+                          Naar PDF bewerken
+                        </button>
+                      ) : null}
+                      {/* Zwart lakken leest PDF, Word, Markdown en tekst. Een
+                          HTML-uitvoer hoort er niet bij. */}
+                      {item.format.id !== 'html' ? (
+                        <button
+                          type="button"
+                          class="secondary"
+                          disabled={busy}
+                          onClick={() => void handOff(item, 'zwart-lakken', 'Zwart lakken')}
+                        >
+                          Zwart lakken
                         </button>
                       ) : null}
                     </div>

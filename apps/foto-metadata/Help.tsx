@@ -9,6 +9,7 @@ export function FotoHelp() {
           <li>Zet een PNG, JPEG, WebP of GIF neer.</li>
           <li>Lees camera, locatie, auteur en andere tekst.</li>
           <li>Kies Opslaan zonder metadata voor een kopie waarin dat is verwijderd.</li>
+          <li>Met Bewerken gaat de foto meteen naar Afbeelding bewerken, zonder eerst op te slaan.</li>
         </ol>
       </section>
       <section class="panel">

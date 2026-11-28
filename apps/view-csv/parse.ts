@@ -60,19 +60,90 @@ export function normalizeForSearch(value: string) {
 }
 
 /* De zoekopdracht per kolom is een stuk tekst dat in de cel moet staan. Leeg
-   laat de kolom meetellen. Zonder accenten en hoofdletters zoekt het makkelijker. */
-export function matchingRows(table: Table, filters: string[]): number[] {
+   laat de kolom meetellen. Zonder accenten en hoofdletters zoekt het makkelijker.
+   Daarnaast kan per kolom één waarde gekozen zijn uit de lijst met waarden die
+   in het bestand voorkomen; die moet dan precies gelijk zijn. */
+export function matchingRows(table: Table, filters: string[], values: string[] = []): number[] {
   const needles = filters.map((filter) => normalizeForSearch(filter.trim()))
-  if (needles.every((needle) => needle === '')) return table.rows.map((_, index) => index)
+  const allEmpty = needles.every((needle) => needle === '') && values.every((value) => !value)
+  if (allEmpty) return table.rows.map((_, index) => index)
   const found: number[] = []
   table.rows.forEach((row, index) => {
     const ok = needles.every(
-      (needle, column) => needle === '' || normalizeForSearch(row[column] ?? '').includes(needle),
+      (needle, column) =>
+        (needle === '' || normalizeForSearch(row[column] ?? '').includes(needle)) &&
+        (!values[column] || (row[column] ?? '') === values[column]),
     )
     if (ok) found.push(index)
   })
   return found
 }
+
+/* De waarden die in een kolom voorkomen, voor de keuzelijst. Een kolom met
+   honderden verschillende waarden krijgt er geen: dan is typen sneller. */
+export function columnValues(table: Table, column: number, cap = 40) {
+  const seen = new Set<string>()
+  for (const row of table.rows) {
+    const value = row[column] ?? ''
+    if (value === '') continue
+    seen.add(value)
+    if (seen.size > cap) return null
+  }
+  if (seen.size < 2) return null
+  const collator = new Intl.Collator('nl', { numeric: true, sensitivity: 'base' })
+  return [...seen].sort((left, right) => collator.compare(left, right))
+}
+
+/* Een kolom telt als getal als elke niet-lege cel een getal is. Dan pas krijgt
+   hij een totaal; een kolom met namen en één getal hoort er geen te hebben. */
+export function columnTotal(table: Table, column: number, rows: number[]) {
+  let total = 0
+  let count = 0
+  for (const index of rows) {
+    const value = numberOf(table.rows[index]?.[column] ?? '')
+    if (value === null) {
+      if ((table.rows[index]?.[column] ?? '').trim() !== '') return null
+      continue
+    }
+    total += value
+    count += 1
+  }
+  return count > 0 ? total : null
+}
+
+/* Getallen uit een spreadsheet, met punt of komma als decimaalteken en met
+   duizendtallen erin. Bij twijfel liever geen getal: een verkeerd totaal is
+   erger dan geen totaal. */
+export function numberOf(cell: string) {
+  const text = cell.trim().replace(/[€\s]/g, '')
+  if (!/^[-+]?\d[\d.,]*$/.test(text)) return null
+  const negative = text.startsWith('-')
+  const plain = text.replace(/^[-+]/, '')
+  const commas = (plain.match(/,/g) ?? []).length
+  const dots = (plain.match(/\./g) ?? []).length
+  let normalized: string
+  if (commas > 0 && dots > 0) {
+    normalized =
+      plain.lastIndexOf(',') > plain.lastIndexOf('.')
+        ? plain.replace(/\./g, '').replace(',', '.')
+        : plain.replace(/,/g, '')
+  } else if (commas > 1) {
+    normalized = plain.replace(/,/g, '')
+  } else if (dots > 1) {
+    normalized = plain.replace(/\./g, '')
+  } else if (commas === 1) {
+    normalized = plain.replace(',', '.')
+  } else if (dots === 1) {
+    // 1.234 is in Nederlandse stukken duizendtallen; 1.5 is een half.
+    normalized = /^\d{1,3}\.\d{3}$/.test(plain) ? plain.replace('.', '') : plain
+  } else {
+    normalized = plain
+  }
+  const value = Number(normalized)
+  if (!Number.isFinite(value)) return null
+  return negative ? -value : value
+}
+
 
 /* Voeg bestanden met dezelfde kolommen samen. De kop van het eerste bestand
    bepaalt de volgorde: staat een kolom in een ander bestand ergens anders, dan
@@ -137,6 +208,29 @@ export function selectionTable(table: Table, rowIndexes: number[], columns: bool
 
 export function toDelimited(rows: string[][], delimiter: string) {
   return rows.map((row) => row.map((cell) => escapeCell(cell, delimiter)).join(delimiter)).join('\n')
+}
+
+/* De selectie als platte tekst: elke rij op één regel, de kolommen onder
+   elkaar uitgelijnd met twee spaties ertussen. Zo blijft de tabel leesbaar in
+   een mail of een tekstvak, en telt hij in een andere app gewoon als tekst. */
+export function toTextTable(rows: string[][]) {
+  if (rows.length === 0) return ''
+  const cells = rows.map((row) => row.map(plainCell))
+  const widths: number[] = []
+  for (const row of cells) {
+    row.forEach((cell, index) => {
+      widths[index] = Math.max(widths[index] ?? 0, cell.length)
+    })
+  }
+  return cells
+    .map((row) => row.map((cell, index) => cell.padEnd(widths[index])).join('  ').trimEnd())
+    .join('\n')
+}
+
+/* Een cel op één regel: een regeleinde of een tab uit een gequote CSV zou de
+   uitlijning breken. */
+function plainCell(value: string) {
+  return value.replace(/\s+/g, ' ').trim()
 }
 
 function escapeCell(value: string, delimiter: string) {

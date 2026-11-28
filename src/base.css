@@ -739,6 +739,46 @@ button.theme-switch[aria-checked='true'] .theme-knob {
   padding-left: 1.25rem;
 }
 
+/* Toetsen in de tekst: een klein blokje, zodat Ctrl+Z tussen gewone woorden
+   blijft staan als een toets en niet als code. */
+kbd {
+  display: inline-block;
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 0.25rem;
+  color: var(--ink);
+  background: var(--panel);
+  font-family: inherit;
+  font-size: 0.85em;
+  line-height: 1.3;
+}
+
+/* Het overzicht dat met `?` opengaat: links de toetsen, rechts wat ze doen. */
+.shortcut-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.shortcut-list > div {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.shortcut-list dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+
+.shortcut-list dd {
+  margin: 0;
+  color: var(--muted);
+}
+
 code {
   overflow-wrap: anywhere;
   font-family: ui-monospace, "SFMono-Regular", monospace;

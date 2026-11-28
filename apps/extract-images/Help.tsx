@@ -9,6 +9,7 @@ export function ImageHelp() {
           <li>Zet een PDF, een Word-bestand of een PowerPoint neer.</li>
           <li>Bekijk welke afbeeldingen erin zitten.</li>
           <li>Sla er één op, of kies Deze afbeeldingen als zip voor één bron. Met Alle afbeeldingen als zip bewaar je alles in één keer.</li>
+          <li>Met Bewerken bij een afbeelding open je Afbeelding bewerken; die app krijgt het bestand meteen mee.</li>
         </ol>
       </section>
       <section class="panel">

@@ -1,4 +1,5 @@
-import { downloadBlob, DropZone, FileButton, Sidebar, SidebarSection, Status, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, FileButton, Sidebar, SidebarSection, Status, svgToPng, type Notice } from '@shared/_components'
+import { openInApp } from '@shared/handoff'
 import { setExampleFiller } from '@shared/exampleFill'
 import JSZip from 'jszip'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -6,7 +7,7 @@ import type { Chart } from './chart'
 import './excel.css'
 import { readWorkbook, type Workbook } from './read'
 import { sampleWorkbook } from './sample'
-import { chartSvg, svgToPng } from './svg'
+import { chartSvg } from './svg'
 
 const formats = [
   { id: 'breed', label: 'Liggend', hint: '16 : 9', width: 1280, height: 720 },
@@ -103,6 +104,33 @@ export function App() {
       setNotice({ kind: 'success', text: `${name} opgeslagen.` })
     } catch (cause) {
       setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Opslaan lukte niet.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /* De grafiek als PNG aan Afbeelding bewerken geven, om er een pijl of
+     tekst bij te zetten voordat hij in een verslag gaat. */
+  async function editChart(chart: Chart) {
+    if (busy || chart.problem) return
+    setBusy(true)
+    try {
+      const blob = await svgToPng(svgOf(chart), currentFormat.width, currentFormat.height, scale)
+      const name = `${stem(book?.name ?? 'grafieken')}-${slug(chart.title)}.png`
+      const outcome = await openInApp('edit-image', [new File([blob], name, { type: 'image/png' })])
+      if (outcome === 'sent') {
+        setNotice({ kind: 'success', text: `${name} is naar Afbeelding bewerken gestuurd.` })
+      } else if (outcome === 'same-tab') {
+        // De andere app staat nu in deze tab; een melding is niet meer te zien.
+        return
+      } else {
+        setNotice({
+          kind: 'warning',
+          text: 'Kon de grafiek niet doorgeven. Open Afbeelding bewerken zelf en kies de PNG daar.',
+        })
+      }
+    } catch (cause) {
+      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de grafiek niet doorgeven.' })
     } finally {
       setBusy(false)
     }
@@ -258,6 +286,9 @@ export function App() {
                         </button>
                         <button type="button" class="secondary" disabled={busy} onClick={() => void saveChart(chart, 'svg')}>
                           SVG
+                        </button>
+                        <button type="button" class="secondary" disabled={busy} onClick={() => void editChart(chart)}>
+                          Bewerken
                         </button>
                       </p>
                     )}

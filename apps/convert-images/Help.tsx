@@ -10,6 +10,7 @@ export function ImageHelp() {
           <li>Zet een of meer afbeeldingen neer, of kies bestanden. De eerste staat als voorbeeld.</li>
           <li>Kies PNG, JPEG of WebP. Die keuze geldt voor alle afbeeldingen.</li>
           <li>Sla het nieuwe bestand op, of bewaar alles in één zip.</li>
+          <li>Met Bewerken bij een resultaat gaat dat bestand meteen naar Afbeelding bewerken.</li>
         </ol>
       </section>
       {outputs.map((output) => (

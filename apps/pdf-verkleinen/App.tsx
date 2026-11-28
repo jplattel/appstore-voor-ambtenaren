@@ -1,5 +1,6 @@
 import { downloadBlob, DropZone, FileButton, Sidebar, SidebarSection, Status, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
+import { acceptHandoff, openInApp } from '@shared/handoff'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './shrink.css'
 import { samplePdf } from './sample'
@@ -35,6 +36,12 @@ export function App() {
       return true
     })
   }, [])
+
+  // Een andere app kan deze openen en de PDF meteen meegeven.
+  useEffect(() => acceptHandoff((files) => {
+    const first = files[0]
+    if (first) void openRef.current(first)
+  }), [])
 
   async function openFile(file: File) {
     if (!isPdf(file)) {
@@ -105,6 +112,36 @@ export function App() {
     setNotice({ kind: 'success', text: `${name} opgeslagen.` })
   }
 
+  /* Doorgeven aan PDF naar afbeeldingen: het verkleinde bestand als dat er is,
+     anders het origineel. Zo kun je na het verkleinen meteen de pagina's als
+     afbeeldingen gebruiken. */
+  async function handOff() {
+    if (!bytes || busy) return
+    setBusy(true)
+    try {
+      const out = result ?? bytes
+      const name = result ? outputName(fileName) : fileName
+      const outcome = await openInApp('pdf-naar-afbeelding', [
+        new File([new Uint8Array(out)], name, { type: 'application/pdf' }),
+      ])
+      if (outcome === 'sent') {
+        setNotice({ kind: 'success', text: `${name} is naar PDF naar afbeeldingen gestuurd.` })
+      } else if (outcome === 'same-tab') {
+        // De andere app staat nu in deze tab; een melding is niet meer te zien.
+        return
+      } else {
+        setNotice({
+          kind: 'warning',
+          text: 'Kon de PDF niet doorgeven. Open PDF naar afbeeldingen zelf en kies de PDF daar.',
+        })
+      }
+    } catch (cause) {
+      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de PDF niet doorgeven.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (!bytes) {
     return (
       <div class="stack">
@@ -173,19 +210,30 @@ export function App() {
             {progress ? <p class="meta">{progress}</p> : null}
             <p class="meta">Kies Licht als het resultaat nog te groot is.</p>
           </SidebarSection>
-          {result ? (
-            <SidebarSection title="Resultaat">
-              <p class="result-size">
-                {size(result.byteLength)} <span class="meta">was {size(originalSize)}</span>
-              </p>
+            {result ? (
+              <SidebarSection title="Resultaat">
+                <p class="result-size">
+                  {size(result.byteLength)} <span class="meta">was {size(originalSize)}</span>
+                </p>
+                <p class="actions">
+                  <button type="button" onClick={save}>
+                    Opslaan
+                  </button>
+                </p>
+                <p class="meta">Wordt opgeslagen als {outputName(fileName)}.</p>
+              </SidebarSection>
+            ) : null}
+            <SidebarSection title="Doorgeven">
               <p class="actions">
-                <button type="button" onClick={save}>
-                  Opslaan
+                <button type="button" class="secondary" disabled={busy} onClick={() => void handOff()}>
+                  Naar afbeeldingen
                 </button>
               </p>
-              <p class="meta">Wordt opgeslagen als {outputName(fileName)}.</p>
+              <p class="meta">
+                Geeft {result ? 'het verkleinde bestand' : 'deze PDF'} mee aan PDF naar afbeeldingen, zonder eerst op te
+                slaan.
+              </p>
             </SidebarSection>
-          ) : null}
         </Sidebar>
       </div>
       <Status notice={notice} />

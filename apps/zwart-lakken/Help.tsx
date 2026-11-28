@@ -10,6 +10,10 @@ export function ZwartHelp() {
         <ol>
           <li>Plak tekst, of kies een PDF of Word-bestand (.docx). Dat is stap 1.</li>
           <li>
+            Komt het bestand uit een andere app, zoals PDF bewerken of Documenten omzetten, dan staat het hier al in.
+            Je hoeft dan alleen nog te lakken.
+          </li>
+          <li>
             Kies Automatisch persoonlijke gegevens zwart lakken. Selecteer in het vak een extra stuk en kies Lak
             selectie, of druk op <kbd class="lak-key">x</kbd> terwijl het stuk geselecteerd is.
           </li>

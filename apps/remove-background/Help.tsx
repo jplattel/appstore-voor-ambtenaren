@@ -9,6 +9,7 @@ export function BackgroundHelp() {
           <li>Zet een of meer PNG-, JPEG-, WebP- of GIF-bestanden neer, of kies bestanden.</li>
           <li>Kies Verwijder de achtergrond. Bij meer foto's gebeurt dat één voor één.</li>
           <li>Bewaar de PNG's los, of als één zip. Het raster laat de transparantie zien.</li>
+          <li>Met Bewerken bij een resultaat gaat die PNG meteen naar Afbeelding bewerken.</li>
         </ol>
       </section>
       <section class="panel">

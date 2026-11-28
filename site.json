@@ -5,6 +5,17 @@
   "pages": [
     { "id": "apps", "label": "Apps", "kind": "apps" },
     {
+      "id": "integraties",
+      "label": "Integraties",
+      "kind": "graph",
+      "heading": "Welke apps werken samen",
+      "paragraphs": [
+        "Sommige apps geven een bestand aan een andere app door, zonder dat je het eerst opslaat en weer opzoekt. Bij PDF bewerken staat bijvoorbeeld Teken op deze PDF, en bij Afbeelding bewerken staat Naar PDF.",
+        "Elke pijl op de kaart is zo'n knop. De andere app opent in een nieuw venster en krijgt het bestand meteen mee. Je hoeft niets te downloaden en er gaat niets naar een server: ook dit gebeurt op je eigen computer.",
+        "De meeste apps hebben geen doorgeefknop nodig. Ze staan onderaan de kaart, want een app die alleen werkt is geen gemis."
+      ]
+    },
+    {
       "id": "why",
       "label": "Waarom",
       "heading": "Een zakmes voor ambtenaren",

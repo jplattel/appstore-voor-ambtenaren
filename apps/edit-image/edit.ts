@@ -16,7 +16,14 @@ export type Adjustments = {
   contrast: number
   saturation: number
   grayscale: boolean
+  /* Het bijgesneden deel, in delen van het kader: 0,0 is linksboven en 1,1
+     rechtsonder. `null` betekent de hele foto. Bijsnijden verandert de
+     breedte en hoogte van de uitvoer mee, en juist daardoor blijft het kader
+     waar de foto in past even groot: hetzelfde beeld, een kleiner venster. */
+  crop: Crop | null
 }
+
+export type Crop = { x: number; y: number; w: number; h: number }
 
 export type MarkKind = 'blur' | 'black'
 
@@ -106,6 +113,7 @@ export function neutral(width: number, height: number): Adjustments {
     contrast: 100,
     saturation: 100,
     grayscale: false,
+    crop: null,
   }
 }
 
@@ -167,6 +175,22 @@ export function turnShapes(shapes: Shape[], direction: 1 | -1) {
     const end = turnPoint(shape.x2, shape.y2, direction)
     return { ...shape, x1: start.x, y1: start.y, x2: end.x, y2: end.y }
   })
+}
+
+/* Het bijgesneden deel draait en spiegelt mee met de foto, zodat hetzelfde stuk
+   beeld gekozen blijft als je daarna nog een kwartslag maakt. */
+export function turnCrop(crop: Crop | null, direction: 1 | -1) {
+  if (!crop) return null
+  return direction === 1
+    ? { x: 1 - (crop.y + crop.h), y: crop.x, w: crop.h, h: crop.w }
+    : { x: crop.y, y: 1 - (crop.x + crop.w), w: crop.h, h: crop.w }
+}
+
+export function flipCrop(crop: Crop | null, axis: 'x' | 'y') {
+  if (!crop) return null
+  return axis === 'x'
+    ? { ...crop, x: 1 - (crop.x + crop.w) }
+    : { ...crop, y: 1 - (crop.y + crop.h) }
 }
 
 export function flipShapes(shapes: Shape[], axis: 'x' | 'y') {
@@ -239,15 +263,98 @@ export function paintEdit(
   outline = false,
   shapes: Shape[] = [],
   thickness = defaultThickness,
+  overlay: { x1: number; y1: number; x2: number; y2: number } | null = null,
 ) {
+  const crop = cropOf(edit.crop)
   canvas.width = pixelWidth
   canvas.height = pixelHeight
   const context = canvas.getContext('2d')
   if (!context) return false
-  drawEdit(context, image, edit, pixelWidth, pixelHeight, fillWhite)
-  applyMarks(context, canvas, marks, blurStrength, outline)
-  applyShapes(context, canvas.width, canvas.height, shapes, thickness)
+  if (!crop) {
+    drawEdit(context, image, edit, pixelWidth, pixelHeight, fillWhite)
+    applyMarks(context, canvas, marks, blurStrength, outline)
+    applyShapes(context, canvas.width, canvas.height, shapes, thickness)
+  } else {
+    /* Eerst het hele kader tekenen, dan het gekozen deel eruit knippen. De
+       vlakken en tekeningen staan in hetzelfde kader, dus die schuiven mee het
+       kleinere beeld in. */
+    const frame = frameOf(crop, pixelWidth, pixelHeight)
+    const whole = document.createElement('canvas')
+    whole.width = frame.width
+    whole.height = frame.height
+    const source = whole.getContext('2d')
+    if (!source) return false
+    drawEdit(source, image, edit, frame.width, frame.height, fillWhite)
+    applyMarks(source, whole, marks, blurStrength, outline)
+    applyShapes(source, frame.width, frame.height, shapes, thickness)
+    context.imageSmoothingEnabled = true
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(
+      whole,
+      Math.round(crop.x * frame.width),
+      Math.round(crop.y * frame.height),
+      Math.max(1, Math.round(crop.w * frame.width)),
+      Math.max(1, Math.round(crop.h * frame.height)),
+      0,
+      0,
+      pixelWidth,
+      pixelHeight,
+    )
+  }
+  if (overlay) drawOverlay(context, pixelWidth, pixelHeight, overlay)
   return true
+}
+
+/* Het kader waar de foto in past, teruggerekend uit het uitvoerformaat en het
+   bijgesneden deel. Beide schalen mee, dus het kader blijft gelijk en de foto
+   verspringt niet als je een tweede keer bijsnijdt. */
+function frameOf(crop: Crop, width: number, height: number) {
+  const frameWidth = width / crop.w
+  const frameHeight = height / crop.h
+  const cap = Math.min(1, 16000 / Math.max(frameWidth, frameHeight, 1))
+  return {
+    width: Math.max(1, Math.round(frameWidth * cap)),
+    height: Math.max(1, Math.round(frameHeight * cap)),
+  }
+}
+
+export function cropOf(crop: Crop | null): Crop | null {
+  if (!crop) return null
+  const x = Math.min(1, Math.max(0, crop.x))
+  const y = Math.min(1, Math.max(0, crop.y))
+  const w = Math.min(1 - x, Math.max(0, crop.w))
+  const h = Math.min(1 - y, Math.max(0, crop.h))
+  if (w < 0.005 || h < 0.005) return null
+  return { x, y, w, h }
+}
+
+/* Het sleepkader van het bijsnijden: buiten het kader dimmen, binnen een
+   streeplijn. Dit staat op het canvas zelf, dus de maten zijn pixels van het
+   voorbeeld en niet van de foto. */
+function drawOverlay(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  box: { x1: number; y1: number; x2: number; y2: number },
+) {
+  const x = Math.min(box.x1, box.x2) * width
+  const y = Math.min(box.y1, box.y2) * height
+  const w = Math.abs(box.x2 - box.x1) * width
+  const h = Math.abs(box.y2 - box.y1) * height
+  if (w < 1 || h < 1) return
+  context.save()
+  context.filter = 'none'
+  context.fillStyle = 'rgba(0, 0, 0, 0.45)'
+  context.beginPath()
+  context.rect(0, 0, width, height)
+  context.rect(x, y, w, h)
+  context.fill('evenodd')
+  const line = Math.max(2, Math.round(width / 400))
+  context.setLineDash([line * 4, line * 3])
+  context.lineWidth = line
+  context.strokeStyle = '#ffffff'
+  context.strokeRect(x, y, w, h)
+  context.restore()
 }
 
 export function exportEdit(

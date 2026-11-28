@@ -8,6 +8,7 @@ import { BrandHeader } from '@shared/BrandHeader'
 import { StoreFooter } from '@shared/StoreFooter'
 import { CardArt, cardArtKind, tagArt } from './CardArt'
 import { DownloadDialog } from './DownloadDialog'
+import { HandoffGraph } from './HandoffGraph'
 import { IdeaForm } from './IdeaForm'
 import { readStorePick } from './pick'
 
@@ -51,6 +52,9 @@ const ideaPage = site.github ? pages.find((page) => page.kind === 'idea') : unde
 type StoreView = 'cards' | 'list'
 
 const viewKey = 'store-view'
+const favouritesKey = 'store-favourites'
+const recentKey = 'store-recent'
+const recentMax = 4
 
 function versionLine(app: { version?: string; stage?: string }) {
   const parts = []
@@ -102,15 +106,57 @@ function rememberView(view: StoreView) {
   }
 }
 
+/* Wat iemand bewaart en laatst opende, blijft op dit apparaat: twee lijstjes
+   met slugs in `localStorage`, zonder naam en zonder server. Een app die
+   intussen uit de winkel is, valt vanzelf uit de lijst omdat hij niet meer in
+   `apps` staat. */
+function readSlugs(key: string) {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is string => typeof item === 'string')
+  } catch {
+    return []
+  }
+}
+
+function writeSlugs(key: string, list: string[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(list))
+  } catch {
+    /* doorgaan zonder geheugen */
+  }
+}
+
 export function App() {
   const [tab, setTab] = useState(tabs[0].id)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [view, setView] = useState<StoreView>(storedView)
+  const [favourites, setFavourites] = useState<string[]>(() => readSlugs(favouritesKey))
+  const [recent, setRecent] = useState<string[]>(() => readSlugs(recentKey))
 
   function chooseView(next: StoreView) {
     setView(next)
     rememberView(next)
+  }
+
+  function toggleFavourite(slug: string) {
+    setFavourites((current) => {
+      const next = current.includes(slug) ? current.filter((item) => item !== slug) : [...current, slug]
+      writeSlugs(favouritesKey, next)
+      return next
+    })
+  }
+
+  function noteRecent(slug: string) {
+    setRecent((current) => {
+      const next = [slug, ...current.filter((item) => item !== slug)].slice(0, recentMax)
+      writeSlugs(recentKey, next)
+      return next
+    })
   }
   const [downloadOpen, setDownloadOpen] = useState(false)
   // De zoekopdracht waarmee iemand niets vond, gaat mee naar het ideeformulier:
@@ -121,6 +167,25 @@ export function App() {
     const text = `${app.title} ${app.description} ${app.slug} ${app.tags.join(' ')}`.toLowerCase()
     return terms.every((term) => text.includes(term)) && selected.every((tag) => app.tags.includes(tag))
   })
+
+  /* De snelkoppelingen boven de lijst: eerst wat iemand zelf bewaarde, anders
+     de apps die hij het laatst opende. Eén regel, geen tweede lijst met alle
+     apps er nog eens in. */
+  const appBySlug = new Map(apps.map((app) => [app.slug, app]))
+  const savedApps = favourites.flatMap((slug) => {
+    const app = appBySlug.get(slug)
+    return app ? [app] : []
+  })
+  const recentApps = recent.flatMap((slug) => {
+    const app = appBySlug.get(slug)
+    return app ? [app] : []
+  })
+  const shortcuts =
+    savedApps.length > 0
+      ? { label: 'Bewaard', apps: savedApps }
+      : recentApps.length > 0
+        ? { label: 'Laatst geopend', apps: recentApps }
+        : null
 
   function toggleTag(tag: string) {
     setSelected((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]))
@@ -207,6 +272,20 @@ export function App() {
             <p>Nog geen apps.</p>
           ) : (
             <>
+              {shortcuts && !hasFilters ? (
+                <nav class="shortcuts" aria-label="Snel naar een app">
+                  <span class="shortcuts-label">{shortcuts.label}</span>
+                  <ul>
+                    {shortcuts.apps.map((app) => (
+                      <li key={app.slug}>
+                        <a href={appHref(app)} onClick={() => noteRecent(app.slug)}>
+                          {app.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              ) : null}
               <div class="toolbar">
                 <label class="field search">
                   Zoeken
@@ -278,14 +357,20 @@ export function App() {
                         <CardArt kind={cardArtKind(app)} />
                         <div class="card-body">
                           <h2>
-                            <a class="app-title-link" href={appHref(app)}>
+                            <a class="app-title-link" href={appHref(app)} onClick={() => noteRecent(app.slug)}>
                               {app.title}
                             </a>
                           </h2>
                           <p>{app.description}</p>
                         </div>
                         <div class="card-footer">
-                          <AppActions app={app} compact />
+                          <AppActions
+                            app={app}
+                            compact
+                            favourite={favourites.includes(app.slug)}
+                            onFavourite={() => toggleFavourite(app.slug)}
+                            onOpen={() => noteRecent(app.slug)}
+                          />
                           <div class="card-footer-info">
                             <AppTags app={app} selected={selected} onToggle={toggleTag} />
                             {metaLine(app) ? <p class="card-meta">{metaLine(app)}</p> : null}
@@ -307,7 +392,7 @@ export function App() {
                       <div class="list-main">
                         <div class="card-top">
                           <h2>
-                            <a class="app-title-link" href={appHref(app)}>
+                            <a class="app-title-link" href={appHref(app)} onClick={() => noteRecent(app.slug)}>
                               {app.title}
                             </a>
                             {versionLine(app) ? <span class="version">{versionLine(app)}</span> : null}
@@ -319,7 +404,12 @@ export function App() {
                         </div>
                         <p>{app.description}</p>
                       </div>
-                      <AppActions app={app} />
+                      <AppActions
+                        app={app}
+                        favourite={favourites.includes(app.slug)}
+                        onFavourite={() => toggleFavourite(app.slug)}
+                        onOpen={() => noteRecent(app.slug)}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -344,6 +434,14 @@ export function App() {
             >
               {page.kind === 'idea' ? (
                 <IdeaForm repo={site.github} seed={ideaSeed} />
+              ) : page.kind === 'graph' ? (
+                <section class={`panel ${page.id}`}>
+                  <h2>{page.heading}</h2>
+                  {(page.paragraphs ?? []).map((text, index) => (
+                    <p key={`${page.id}-${index}`}>{text}</p>
+                  ))}
+                  <HandoffGraph apps={apps} href={(slug) => appHref({ slug })} />
+                </section>
               ) : (
                 <section class={`panel ${page.id}`}>
                   <h2>{page.heading}</h2>
@@ -406,18 +504,32 @@ function countLabel(shown: number, total: number) {
 /* De titel en de knop Openen wijzen naar dezelfde plek: in de ontwikkelserver
    naar de map van de app, in de gebouwde winkel naar het losse HTML-bestand.
    Eén functie, zodat de twee nooit uit elkaar lopen. */
-function appHref(app: StoreApp) {
+function appHref(app: { slug: string }) {
   return import.meta.env.DEV ? `/apps/${app.slug}/` : `./apps/${app.slug}.html`
 }
 
 /* De twee acties delen een rand en vormen samen één groep, zodat de voettekst
    van de kaart rustig blijft. In de kaart staan alleen de symbolen; in de
-   lijst staat het woord ernaast, want daar is ruimte genoeg. */
-function AppActions({ app, compact = false }: { app: StoreApp; compact?: boolean }) {
+   lijst staat het woord ernaast, want daar is ruimte genoeg. De ster bewaart
+   een app bovenaan de pagina, zodat de drie apps van elke dag niet tussen
+   eenendertig andere hoeven te worden gezocht. */
+function AppActions({
+  app,
+  compact = false,
+  favourite = false,
+  onFavourite,
+  onOpen,
+}: {
+  app: StoreApp
+  compact?: boolean
+  favourite?: boolean
+  onFavourite?: () => void
+  onOpen?: () => void
+}) {
   const href = appHref(app)
   return (
     <div class={`actions app-actions${compact ? ' app-actions--compact' : ''}`} role="group" aria-label={app.title}>
-      <a class="button" href={href} aria-label="Openen" title="Openen">
+      <a class="button" href={href} aria-label="Openen" title="Openen" onClick={onOpen}>
         <OpenIcon />
         {compact ? null : <span>Openen</span>}
       </a>
@@ -428,12 +540,40 @@ function AppActions({ app, compact = false }: { app: StoreApp; compact?: boolean
           download={`${app.slug}.html`}
           aria-label="Downloaden"
           title="Downloaden"
+          onClick={onOpen}
         >
           <DownloadIcon />
           {compact ? null : <span>Downloaden</span>}
         </a>
       )}
+      {onFavourite ? (
+        <button
+          type="button"
+          class={favourite ? 'button favourite' : 'button secondary favourite'}
+          aria-pressed={favourite}
+          aria-label={favourite ? 'Niet meer bewaren' : 'Bewaren'}
+          title={favourite ? 'Niet meer bewaren' : 'Bewaren'}
+          onClick={onFavourite}
+        >
+          <StarIcon filled={favourite} />
+          {compact ? null : <span>{favourite ? 'Bewaard' : 'Bewaren'}</span>}
+        </button>
+      ) : null}
     </div>
+  )
+}
+
+function StarIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg class="app-action-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d="M8 2.2l1.77 3.59 3.96.58-2.87 2.79.68 3.95L8 11.24l-3.54 1.87.68-3.95L2.27 6.37l3.96-.58z"
+        fill={filled ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        stroke-width="1.4"
+        stroke-linejoin="round"
+      />
+    </svg>
   )
 }
 

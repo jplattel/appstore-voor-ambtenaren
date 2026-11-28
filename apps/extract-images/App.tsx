@@ -1,4 +1,5 @@
 import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
+import { openInApp } from '@shared/handoff'
 import { setExampleFiller } from '@shared/exampleFill'
 import JSZip from 'jszip'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -48,6 +49,35 @@ export function App() {
       revoke(current)
       return next
     })
+  }
+
+  /* Een uitgehaalde afbeelding meteen in Afbeelding bewerken openen, zonder
+     eerst op te slaan. Alleen voor de formaten die die app kan lezen. */
+  async function editImage(image: Shown) {
+    if (busy) return
+    setBusy(true)
+    try {
+      const type = image.blob.type || 'image/png'
+      const outcome = await openInApp('edit-image', [new File([image.blob], image.name, { type })])
+      if (outcome === 'sent') {
+        setNotice({ kind: 'success', text: `${image.name} is naar Afbeelding bewerken gestuurd.` })
+      } else if (outcome === 'same-tab') {
+        // De andere app staat nu in deze tab; een melding is niet meer te zien.
+        return
+      } else {
+        setNotice({
+          kind: 'warning',
+          text: 'Kon de afbeelding niet doorgeven. Open Afbeelding bewerken zelf en kies haar daar.',
+        })
+      }
+    } catch (cause) {
+      setNotice({
+        kind: 'error',
+        text: cause instanceof Error ? cause.message : 'Kon de afbeelding niet doorgeven.',
+      })
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function openFiles(list: FileList | null) {
@@ -139,9 +169,16 @@ export function App() {
                     {image.name}
                     <span class="meta">{formatSize(image.size)}</span>
                   </p>
-                  <button type="button" class="secondary" disabled={busy} onClick={() => void save([image], image.name)}>
-                    Opslaan
-                  </button>
+                  <p class="actions">
+                    <button type="button" class="secondary" disabled={busy} onClick={() => void save([image], image.name)}>
+                      Opslaan
+                    </button>
+                    {editable(image.blob.type) ? (
+                      <button type="button" class="secondary" disabled={busy} onClick={() => void editImage(image)}>
+                        Bewerken
+                      </button>
+                    ) : null}
+                  </p>
                 </li>
               ))}
             </ul>
@@ -191,6 +228,12 @@ function revoke(groups: Group[]) {
 
 function joinNote(rejected: string[], text: string) {
   return rejected.length > 0 ? `${text} ${rejected.join(' ')}` : text
+}
+
+/* Afbeelding bewerken leest PNG, JPEG, WebP en GIF. Een BMP of SVG uit een
+   Word-bestand houdt daarom alleen de knop Opslaan. */
+function editable(type: string) {
+  return type === 'image/png' || type === 'image/jpeg' || type === 'image/webp' || type === 'image/gif'
 }
 
 function countLabel(count: number) {

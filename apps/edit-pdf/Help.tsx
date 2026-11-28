@@ -17,12 +17,25 @@ export function PdfHelp() {
           <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> zet je hem weer terug. Dat werkt ook als je net een pagina
           verwijderde.
         </p>
+        <p>
+          Sleep aan de greep links van een pagina om hem te verplaatsen. Met <kbd>Shift</kbd> klik je een reeks pagina's
+          aan, met <kbd>Ctrl</kbd> of <kbd>Cmd</kbd> losse pagina's erbij. Boven de lijst verschijnen dan de knoppen om
+          ze samen te draaien, te verwijderen of als nieuwe PDF te bewaren. Met <strong>Ga naar pagina</strong> spring
+          je in een lang document meteen naar een paginanummer.
+        </p>
+        <p>
+          Bij <strong>Delen als reeksen</strong> vul je zelf de delen in, bijvoorbeeld <code>1-3, 4-6, 7</code> of{' '}
+          <code>5-</code> voor de rest. Elk deel wordt een eigen PDF in een zip. Bij <strong>Doorgeven</strong> geef je
+          deze PDF meteen aan een andere app, zonder eerst op te slaan: met <strong>Teken op deze PDF</strong> open je
+          PDF tekenen, met <strong>Open in PDF verkleinen</strong> maak je hem klein genoeg voor een e-mail, en met{' '}
+          <strong>Zwart lakken</strong> haal je namen en nummers eruit voordat de PDF ergens heen gaat.
+        </p>
         <ol>
           <li>Zet PDF's, afbeeldingen, Word- of Excel-bestanden neer, of begin met een lege pagina.</li>
           <li>Bij <strong>Toevoegen</strong> zet je een lege pagina, extra bestanden of een afbeelding erbij.</li>
           <li>Kies een pagina en draai, verplaats of verwijder hem. Bij <strong>Opslaan en splitsen</strong> sla je de PDF op.</li>
           <li>
-            Kies eerst een pagina in de lijst en splits daarna, of bewaar elke pagina apart. Zonder keuze staat splitsen
+            Kies eerst één pagina in de lijst en splits daarna, of bewaar elke pagina apart. Zonder keuze staat splitsen
             uit en lees je in de zijbalk waarom.
           </li>
         </ol>

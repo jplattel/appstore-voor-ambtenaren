@@ -61,9 +61,82 @@ export async function checkDist(root) {
   }
 
   await checkStoreZip(root, apps, failures)
+  await checkHandoffs(root, apps, failures)
 
   if (failures.length > 0) {
     throw new Error(failures.join('\n'))
+  }
+}
+
+/* De kaart op het tabblad Samen komt uit `src/handoffRoutes.ts`. Die lijst
+   moet kloppen met wat de apps doen, anders wijst de winkel een knop aan die
+   er niet is. Wat hier wordt gecontroleerd:
+
+   - elke pijl noemt twee apps die bestaan;
+   - de ontvangende app gebruikt `acceptHandoff`, anders komt het bestand
+     nergens aan;
+   - de gevende app noemt de slug van de ontvanger letterlijk, zodat een tik-
+     fout in de lijst niet stil blijft;
+   - elke `openInApp('…')` met een vaste slug staat in de lijst;
+   - een app die een bestand ontvangt, staat ook echt als ontvanger in de
+     lijst. */
+async function checkHandoffs(root, apps, failures) {
+  let declaredText = ''
+  try {
+    declaredText = await readFile(path.join(root, 'src/handoffRoutes.ts'), 'utf8')
+  } catch {
+    failures.push('src/handoffRoutes.ts is missing')
+    return
+  }
+
+  const declared = [...declaredText.matchAll(/from:\s*'([a-z0-9-]+)',\s*to:\s*'([a-z0-9-]+)'/g)].map((match) => ({
+    from: match[1],
+    to: match[2],
+  }))
+  const known = new Set(apps.map((app) => app.slug))
+  const receivers = new Set()
+  const givers = new Map()
+  const literalCalls = []
+
+  for (const app of apps) {
+    const directory = path.join(root, 'apps', app.slug)
+    const entries = await readdir(directory, { withFileTypes: true })
+    let text = ''
+    for (const entry of entries) {
+      if (!entry.isFile() || !/\.tsx?$/.test(entry.name)) continue
+      text += await readFile(path.join(directory, entry.name), 'utf8')
+    }
+    givers.set(app.slug, text)
+    if (text.includes('acceptHandoff(')) receivers.add(app.slug)
+    for (const match of text.matchAll(/openInApp\(\s*'([a-z0-9-]+)'/g)) {
+      literalCalls.push({ from: app.slug, to: match[1] })
+    }
+  }
+
+  for (const call of literalCalls) {
+    if (!declared.some((route) => route.from === call.from && route.to === call.to)) {
+      failures.push(`apps/${call.from} gives a file to ${call.to}, but src/handoffRoutes.ts does not list it`)
+    }
+  }
+
+  for (const route of declared) {
+    const pair = `${route.from} -> ${route.to}`
+    if (!known.has(route.from) || !known.has(route.to)) {
+      failures.push(`src/handoffRoutes.ts lists ${pair}, but one of those apps does not exist`)
+      continue
+    }
+    if (!receivers.has(route.to)) {
+      failures.push(`src/handoffRoutes.ts sends a file to ${route.to}, but that app has no acceptHandoff`)
+    }
+    if (!givers.get(route.from).includes(`'${route.to}'`)) {
+      failures.push(`src/handoffRoutes.ts lists ${pair}, but apps/${route.from} never names ${route.to}`)
+    }
+  }
+
+  for (const slug of receivers) {
+    if (!declared.some((route) => route.to === slug)) {
+      failures.push(`apps/${slug} accepts a handoff, but src/handoffRoutes.ts does not send anything to it`)
+    }
   }
 }
 
