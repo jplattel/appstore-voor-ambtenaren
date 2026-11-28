@@ -1,0 +1,58 @@
+import { downloadBlob } from './download'
+import { zipFiles } from './zip'
+
+export type BatchResult = { name: string; blob: Blob }
+export type BatchFailure = { name: string; message: string }
+
+type BatchOutputsProps = {
+  total: number
+  results: BatchResult[]
+  failures: BatchFailure[]
+  busy: boolean
+  zipName: string
+}
+
+/**
+ * De uitkomsten van een reeks bestanden die met dezelfde instellingen zijn
+ * verwerkt. Elk resultaat is los te bewaren; bij meer dan één komt er een zip
+ * bij, zodat de browser niet voor elk bestand een aparte download hoeft te
+ * openen. De apps bepalen zelf wanneer ze dit paneel tonen.
+ */
+export function BatchOutputs({ total, results, failures, busy, zipName }: BatchOutputsProps) {
+  if (results.length === 0 && failures.length === 0) return null
+  const done = results.length + failures.length
+  return (
+    <div class="batch">
+      <p class="meta" aria-live="polite">
+        {busy ? `Bezig: ${done} van ${total} klaar.` : `${done} van ${total} klaar.`}
+      </p>
+      <ul class="batch-list">
+        {results.map((result, index) => (
+          <li key={`${result.name}-${index}`}>
+            <span class="batch-name">{result.name}</span>
+            <button type="button" class="secondary" onClick={() => downloadBlob(result.blob, result.name)}>
+              Bewaar
+            </button>
+          </li>
+        ))}
+        {failures.map((failure, index) => (
+          <li key={`${failure.name}-${index}`}>
+            <span class="batch-name">{failure.name}</span>
+            <span class="batch-error">{failure.message}</span>
+          </li>
+        ))}
+      </ul>
+      {results.length > 1 ? (
+        <p class="actions">
+          <button type="button" disabled={busy} onClick={() => void saveZip(results, zipName)}>
+            Bewaar alles als zip
+          </button>
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+async function saveZip(results: BatchResult[], zipName: string) {
+  downloadBlob(await zipFiles(results), zipName)
+}

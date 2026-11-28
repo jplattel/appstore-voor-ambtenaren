@@ -1,6 +1,6 @@
 {
   "title": "PDF naar afbeeldingen",
   "description": "Zet de pagina's van een PDF om naar PNG-, JPEG- of WebP-afbeeldingen en sla ze op.",
-  "version": "1.1.1",
+  "version": "1.1.3",
   "tags": ["Document", "Afbeelding", "Omzetten"]
 }

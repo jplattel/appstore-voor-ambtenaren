@@ -165,6 +165,11 @@ export function App() {
   return (
     <div class="stack">
       <Status notice={notice} />
+      <p class="warning">
+        Let op: berichten en bestanden gaan versleuteld via servers van Tailscale (Tailcat), niet rechtstreeks van
+        apparaat naar apparaat. Daarvoor geldt het fair-use-beleid van Tailscale. Stuur daarom geen grote hoeveelheden
+        data.
+      </p>
       <section class="panel">
         <label class="choice">
           <input type="checkbox" checked={persist} onChange={(event) => remember(event.currentTarget.checked)} />

@@ -28,7 +28,9 @@
       "label": "Beveiliging",
       "heading": "Controleren of een bestand klopt",
       "paragraphs": [
-        "Elke app is één HTML-bestand dat je downloadt en daarna zonder internet opent. Wat je in een app doet, blijft op je eigen computer. Er gaat niets naar een server.",
+        "Elke app is één HTML-bestand dat je downloadt en daarna zonder internet opent. Wat je in een app doet, blijft op je eigen computer. Er gaat niets naar een server, behalve bij Chat.",
+        "Geen enkele app gaat het netwerk op, tenzij dat er uitdrukkelijk bij staat. Dat staat alleen bij Chat: die verstuurt berichten en bestanden versleuteld via servers van Tailscale, en daarvoor geldt het fair-use-beleid van Tailscale. Bij alle andere apps kun je de internetverbinding uitzetten voordat je ze opent; ze werken dan precies hetzelfde.",
+        "Deze pagina zelf haalt iets op als je hier een zip met apps samenstelt: dan komen de gekozen bestanden van de plek waar ze staan. De apps in die zip doen dat niet.",
         "Wil je zeker weten dat je hetzelfde bestand hebt als op deze pagina? Bij de download zit een klein tekstbestand met een code: een vingerafdruk van het bestand. Zijn die twee codes gelijk, dan is er niets aan het bestand veranderd."
       ],
       "digests": true

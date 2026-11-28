@@ -8,7 +8,7 @@ A static store of offline apps. Each app builds to one HTML file with its JavaSc
 npm install
 ```
 
-Set the store name and public URL in `site.json` before you publish. Every app footer names the store and links from that name to the repository when `github` is set, otherwise to `url`. The URL must start with `http://` or `https://`. `github` is an optional `owner/repo`. When it is set, the store shows a form that opens a prefilled GitHub issue. Leave it empty to hide the form.
+Set the store name and public URL in `site.json` before you publish. Every footer names the store and links it to `url`; the footer then names the Pilot Informatie Autonomie and, when `github` is set, adds a link to the source code on GitHub. The URL must start with `http://` or `https://`. `github` is an optional `owner/repo`. When it is set, the store shows a form that opens a prefilled GitHub issue. Leave it empty to hide the form.
 
 ```json
 {

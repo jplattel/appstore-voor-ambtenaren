@@ -1,4 +1,12 @@
-import { DropZone, previewDownload, Status, type Notice } from '@shared/_components'
+import {
+  BatchOutputs,
+  DropZone,
+  previewDownload,
+  Status,
+  type BatchFailure,
+  type BatchResult,
+  type Notice,
+} from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { sampleImage } from '@shared/sampleImage'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -16,11 +24,14 @@ import {
 
 export function App() {
   const [file, setFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<File[]>([])
   const [kind, setKind] = useState<InputKind | null>(null)
   const [choice, setChoice] = useState<OutputId>('png')
   const [notice, setNotice] = useState<Notice | null>(null)
   const [sourceUrl, setSourceUrl] = useState<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [results, setResults] = useState<BatchResult[]>([])
+  const [failures, setFailures] = useState<BatchFailure[]>([])
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   busyRef.current = busy
@@ -70,66 +81,112 @@ export function App() {
   }, [previewUrl])
 
   function loadFile(list: FileList | null) {
-    const next = list?.[0]
-    if (!next) return
-    const detected = detectInput(next)
-    if (!detected) {
+    const incoming = Array.from(list ?? [])
+    if (incoming.length === 0) return
+    const accepted: { file: File; kind: InputKind }[] = []
+    const rejected: string[] = []
+    for (const next of incoming) {
+      const detected = detectInput(next)
+      if (detected) accepted.push({ file: next, kind: detected })
+      else rejected.push(next.name)
+    }
+    if (accepted.length === 0) {
       setFile(null)
+      setFiles([])
       setKind(null)
       setSourceUrl(null)
       setPreviewUrl(null)
+      setResults([])
+      setFailures([])
       setNotice({
         kind: 'error',
-        text: `${next.name} is geen PNG, JPEG, WebP of GIF.`,
+        text: `${incoming[0].name} is geen PNG, JPEG, WebP of GIF.`,
       })
       return
     }
-    setFile(next)
-    setKind(detected)
-    setChoice(suggestedOutput(detected))
-    setSourceUrl(URL.createObjectURL(next))
+    const first = accepted[0]
+    setFile(first.file)
+    setFiles(accepted.map((item) => item.file))
+    setKind(first.kind)
+    setChoice(suggestedOutput(first.kind))
+    setSourceUrl(URL.createObjectURL(first.file))
     setPreviewUrl(null)
-    const extra = list && list.length > 1 ? ' Alleen het eerste bestand wordt gebruikt.' : ''
+    setResults([])
+    setFailures([])
+    const gif = accepted.some((item) => item.kind === 'gif')
+    const parts: string[] = []
+    if (accepted.length > 1) {
+      parts.push(`${accepted.length} afbeeldingen klaar. De eerste staat als voorbeeld.`)
+    }
+    if (gif) parts.push('Van een GIF blijft alleen het eerste frame behouden.')
+    if (rejected.length > 0) parts.push(`Geen afbeelding: ${rejected.join(', ')}.`)
     setNotice(
-      detected === 'gif'
-        ? { kind: 'warning', text: `Alleen het eerste frame van ${next.name} blijft behouden.${extra}` }
-        : extra
-          ? { kind: 'info', text: extra.trim() }
-          : null,
+      parts.length === 0
+        ? null
+        : { kind: gif || rejected.length > 0 ? 'warning' : 'info', text: parts.join(' ') },
     )
   }
 
   async function download() {
-    if (!file || !selected) return
+    if (files.length === 0 || !selected) return
     setBusy(true)
     setNotice(null)
+    setResults([])
+    setFailures([])
+    const nextResults: BatchResult[] = []
+    const nextFailures: BatchFailure[] = []
     try {
-      const blob = await convertImage(file, selected.mime)
-      const name = outputName(file.name, selected.extension)
-      setPreviewUrl(previewDownload(blob, name))
-      setNotice({ kind: 'success', text: `${name} opgeslagen.` })
-    } catch (cause) {
+      for (const item of files) {
+        try {
+          const blob = await convertImage(item, selected.mime)
+          nextResults.push({ name: outputName(item.name, selected.extension), blob })
+          setResults([...nextResults])
+        } catch (cause) {
+          nextFailures.push({
+            name: item.name,
+            message: cause instanceof Error ? cause.message : 'Kon de afbeelding niet omzetten.',
+          })
+          setFailures([...nextFailures])
+        }
+      }
+      if (files.length === 1 && nextResults.length === 1) {
+        setPreviewUrl(previewDownload(nextResults[0].blob, nextResults[0].name))
+        setNotice({ kind: 'success', text: `${nextResults[0].name} opgeslagen.` })
+        return
+      }
+      if (nextResults.length === 0) {
+        setNotice({ kind: 'error', text: 'Geen afbeelding omgezet.' })
+        return
+      }
       setNotice({
-        kind: 'error',
-        text: cause instanceof Error ? cause.message : 'Kon de afbeelding niet omzetten.',
+        kind: nextFailures.length > 0 ? 'warning' : 'success',
+        text: `${nextResults.length} van ${files.length} afbeeldingen omgezet.${
+          nextFailures.length > 0
+            ? ` Niet gelukt: ${nextFailures.map((item) => item.name).join(', ')}.`
+            : ' Bewaar ze los of als één zip.'
+        }`,
       })
     } finally {
       setBusy(false)
     }
   }
 
+  const zipName = `${(file?.name ?? 'afbeeldingen').replace(/\.[^.]+$/, '') || 'afbeeldingen'}-${selected.extension}.zip`
+
   return (
     <div class="stack">
       <DropZone
-        hint="Zet hier een afbeelding neer, of kies een bestand."
-        label="Kies een bestand"
+        hint="Zet hier een of meer afbeeldingen neer, of kies bestanden."
+        label="Kies een of meer bestanden"
         accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
+        multiple
         onFiles={loadFile}
       />
       {file && kind ? (
         <section class="panel">
           <p>
             {file.name} · {inputLabels[kind]}
+            {files.length > 1 ? ` · ${files.length} afbeeldingen` : ''}
           </p>
           <p>Kies een uitvoer.</p>
           <p class="actions">
@@ -141,6 +198,8 @@ export function App() {
                 onClick={() => {
                   setChoice(output.id)
                   setPreviewUrl(null)
+                  setResults([])
+                  setFailures([])
                   setNotice(null)
                 }}
               >
@@ -149,10 +208,25 @@ export function App() {
             ))}
           </p>
           <p>{selected.detail}</p>
-          <p class="meta">Wordt opgeslagen als {outputName(file.name, selected.extension)}</p>
-          <button type="button" disabled={busy} onClick={download}>
-            {busy ? 'Omzetten…' : `Downloaden ${outputName(file.name, selected.extension)}`}
+          <p class="meta">
+            {files.length > 1
+              ? `Elke afbeelding wordt opgeslagen als ${selected.extension.toUpperCase()}.`
+              : `Wordt opgeslagen als ${outputName(file.name, selected.extension)}`}
+          </p>
+          <button type="button" disabled={busy} onClick={() => void download()}>
+            {busy
+              ? 'Omzetten…'
+              : files.length > 1
+                ? `Alles omzetten (${files.length})`
+                : `Downloaden ${outputName(file.name, selected.extension)}`}
           </button>
+          <BatchOutputs
+            total={files.length}
+            results={results}
+            failures={failures}
+            busy={busy}
+            zipName={zipName}
+          />
           {previewUrl || sourceUrl ? (
             <p>
               <img

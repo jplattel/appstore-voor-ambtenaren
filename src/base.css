@@ -457,6 +457,38 @@ textarea:focus-visible {
   border-color: var(--error);
 }
 
+/* De lijst met uitkomsten van een reeks bestanden. Elke regel is een bestand
+   met een eigen bewaarknop; een fout staat op dezelfde plek, in de foutkleur. */
+.batch-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.batch-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--paper);
+}
+
+.batch-name {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.batch-error {
+  color: var(--error);
+  font-size: 0.9rem;
+}
+
 a {
   color: var(--accent);
 }

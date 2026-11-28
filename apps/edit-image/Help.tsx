@@ -6,9 +6,14 @@ export function EditHelp() {
       <section class="panel">
         <p>De afbeelding blijft op dit apparaat. Draaien, afdekken, formaat en kleur worden in de browser uitgerekend.</p>
         <p>
-          Alle bediening staat in de zijbalk naast de foto, in groepjes: Afdekken, Tekenen, Draaien en spiegelen, Formaat,
-          Kleur en Opslaan als. De foto blijft in beeld terwijl je in de zijbalk schuift. Op een smal scherm, zoals een
-          telefoon, zakt de zijbalk onder de foto.
+          Alle bediening staat in de zijbalk naast de foto, in groepjes: Geschiedenis, Afdekken, Tekenen, Draaien en
+          spiegelen, Formaat, Kleur en Opslaan als. De foto blijft in beeld terwijl je in de zijbalk schuift. Op een
+          smal scherm, zoals een telefoon, zakt de zijbalk onder de foto.
+        </p>
+        <p>
+          Met <kbd>Ctrl</kbd>+<kbd>Z</kbd> ga je een stap terug en met <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>{' '}
+          weer vooruit. Dat geldt voor draaien, spiegelen, vlakken en tekenen; aan kleur en formaat schuif je gewoon
+          opnieuw.
         </p>
         <ol>
           <li>Zet een PNG, JPEG, WebP of GIF neer.</li>

@@ -7,9 +7,15 @@ export function PdfHelp() {
       <section class="panel">
         <p>Je wijzigt de pagina's. De woorden op een pagina blijven staan.</p>
         <p>
-          De paginalijst staat in het werkvlak. De acties staan in de zijbalk ernaast, in twee groepjes:
-          <strong>Toevoegen</strong> en <strong>Opslaan en splitsen</strong>. De lijst blijft in beeld terwijl je in de
-          zijbalk werkt. Op een smal scherm, zoals een telefoon, zakt de zijbalk onder de lijst.
+          De paginalijst staat in het werkvlak. De acties staan in de zijbalk ernaast, in drie groepjes:
+          <strong>Geschiedenis</strong>, <strong>Toevoegen</strong> en <strong>Opslaan en splitsen</strong>. De lijst
+          blijft in beeld terwijl je in de zijbalk werkt. Op een smal scherm, zoals een telefoon, zakt de zijbalk onder
+          de lijst.
+        </p>
+        <p>
+          Met <kbd>Ctrl</kbd>+<kbd>Z</kbd> zet je de laatste wijziging terug en met{' '}
+          <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> zet je hem weer terug. Dat werkt ook als je net een pagina
+          verwijderde.
         </p>
         <ol>
           <li>Zet PDF's, afbeeldingen, Word- of Excel-bestanden neer, of begin met een lege pagina.</li>

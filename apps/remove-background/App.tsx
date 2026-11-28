@@ -1,4 +1,13 @@
-import { DropZone, previewDownload, Status, useModelReady, type Notice } from '@shared/_components'
+import {
+  BatchOutputs,
+  DropZone,
+  previewDownload,
+  Status,
+  useModelReady,
+  type BatchFailure,
+  type BatchResult,
+  type Notice,
+} from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { sampleImage } from '@shared/sampleImage'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -7,9 +16,12 @@ import { detectImage, pngName, preload, removeBackground } from './remove'
 
 export function App() {
   const [file, setFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<File[]>([])
   const [sourceUrl, setSourceUrl] = useState<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [results, setResults] = useState<BatchResult[]>([])
+  const [failures, setFailures] = useState<BatchFailure[]>([])
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   busyRef.current = busy
@@ -53,42 +65,84 @@ export function App() {
   }, [previewUrl])
 
   function loadFile(list: FileList | null) {
-    const next = list?.[0]
-    if (!next) return
-    if (!detectImage(next)) {
+    const incoming = Array.from(list ?? [])
+    if (incoming.length === 0) return
+    const accepted = incoming.filter((item) => detectImage(item) !== null)
+    const rejected = incoming.filter((item) => detectImage(item) === null)
+    const first = accepted[0]
+    if (!first) {
       setFile(null)
+      setFiles([])
       setSourceUrl(null)
       setPreviewUrl(null)
-      setNotice({ kind: 'error', text: `${next.name} is geen PNG, JPEG, WebP of GIF.` })
+      setResults([])
+      setFailures([])
+      setNotice({ kind: 'error', text: `${incoming[0].name} is geen PNG, JPEG, WebP of GIF.` })
       return
     }
-    setFile(next)
-    setSourceUrl(URL.createObjectURL(next))
+    setFile(first)
+    setFiles(accepted)
+    setSourceUrl(URL.createObjectURL(first))
     setPreviewUrl(null)
-    const extra = list && list.length > 1 ? ' Alleen het eerste bestand wordt gebruikt.' : ''
+    setResults([])
+    setFailures([])
+    const gif = accepted.some((item) => item.type === 'image/gif' || item.name.toLowerCase().endsWith('.gif'))
+    const parts: string[] = []
+    if (accepted.length > 1) parts.push(`${accepted.length} foto's klaar. De eerste staat als voorbeeld.`)
+    if (gif) parts.push('Van een GIF wordt alleen het eerste frame gebruikt.')
+    if (rejected.length > 0) parts.push(`Geen foto: ${rejected.join(', ')}.`)
     setNotice(
-      next.type === 'image/gif' || next.name.toLowerCase().endsWith('.gif')
-        ? { kind: 'warning', text: `Alleen het eerste frame van ${next.name} wordt gebruikt.${extra}` }
-        : extra
-          ? { kind: 'info', text: extra.trim() }
-          : null,
+      parts.length === 0
+        ? null
+        : { kind: gif || rejected.length > 0 ? 'warning' : 'info', text: parts.join(' ') },
     )
   }
 
   async function run() {
-    if (!file) return
+    if (files.length === 0) return
     setBusy(true)
-    setNotice({ kind: 'info', text: 'Achtergrond verwijderen… De eerste keer duurt langer.' })
+    setResults([])
+    setFailures([])
+    setNotice({
+      kind: 'info',
+      text:
+        files.length > 1
+          ? `Achtergrond verwijderen… ${files.length} foto's, één voor één. De eerste keer duurt langer.`
+          : 'Achtergrond verwijderen… De eerste keer duurt langer.',
+    })
+    const nextResults: BatchResult[] = []
+    const nextFailures: BatchFailure[] = []
     try {
-      const blob = await removeBackground(file)
-      const name = pngName(file.name)
-      setPreviewUrl(previewDownload(blob, name))
-      setNotice({ kind: 'success', text: `${name} opgeslagen.` })
-    } catch (cause) {
-      setPreviewUrl(null)
+      for (const item of files) {
+        try {
+          const blob = await removeBackground(item)
+          nextResults.push({ name: pngName(item.name), blob })
+          setResults([...nextResults])
+        } catch (cause) {
+          nextFailures.push({
+            name: item.name,
+            message: cause instanceof Error ? cause.message : 'Kon de achtergrond niet verwijderen.',
+          })
+          setFailures([...nextFailures])
+        }
+      }
+      if (files.length === 1 && nextResults.length === 1) {
+        setPreviewUrl(previewDownload(nextResults[0].blob, nextResults[0].name))
+        setNotice({ kind: 'success', text: `${nextResults[0].name} opgeslagen.` })
+        return
+      }
+      if (nextResults.length === 0) {
+        setPreviewUrl(null)
+        setNotice({ kind: 'error', text: 'Geen foto verwerkt.' })
+        return
+      }
       setNotice({
-        kind: 'error',
-        text: cause instanceof Error ? cause.message : 'Kon de achtergrond niet verwijderen.',
+        kind: nextFailures.length > 0 ? 'warning' : 'success',
+        text: `${nextResults.length} van ${files.length} foto's verwerkt.${
+          nextFailures.length > 0
+            ? ` Niet gelukt: ${nextFailures.map((item) => item.name).join(', ')}.`
+            : ' Bewaar ze los of als één zip.'
+        }`,
       })
     } finally {
       setBusy(false)
@@ -96,27 +150,41 @@ export function App() {
   }
 
   const name = file ? pngName(file.name) : ''
+  const zipName = `${(file?.name ?? 'fotos').replace(/\.[^.]+$/, '') || 'fotos'}-zonder-achtergrond.zip`
 
   return (
     <div class="stack">
       <DropZone
-        hint="Zet hier een foto neer, of kies een bestand."
-        label="Kies een foto"
+        hint="Zet hier een of meer foto's neer, of kies bestanden."
+        label="Kies een of meer foto's"
         accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
+        multiple
         onFiles={loadFile}
       />
       {file ? (
         <section class="panel">
-          <p>{file.name}</p>
-          <p class="meta">Wordt opgeslagen als {name}</p>
+          <p>
+            {file.name}
+            {files.length > 1 ? ` · ${files.length} foto's` : ''}
+          </p>
+          <p class="meta">
+            {files.length > 1 ? 'Elke foto wordt een PNG.' : `Wordt opgeslagen als ${name}`}
+          </p>
           <button type="button" disabled={busy || !modelReady} onClick={() => void run()}>
-            {busy ? 'Bezig…' : modelReady ? 'Verwijder de achtergrond en sla op' : 'Model laden…'}
+            {busy
+              ? 'Bezig…'
+              : modelReady
+                ? files.length > 1
+                  ? `Verwijder de achtergrond (${files.length})`
+                  : 'Verwijder de achtergrond en sla op'
+                : 'Model laden…'}
           </button>
           {modelReady ? null : (
             <p class="meta">
               Het model wordt eenmalig klaargezet. Dat duurt even; daarna werkt dit bestand zonder internet.
             </p>
           )}
+          <BatchOutputs total={files.length} results={results} failures={failures} busy={busy} zipName={zipName} />
           {previewUrl || sourceUrl ? (
             <p class={previewUrl ? 'preview-frame' : undefined}>
               <img

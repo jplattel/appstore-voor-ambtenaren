@@ -6,9 +6,9 @@ export function ResizeHelp() {
       <section class="panel">
         <p>De afbeelding krijgt een nieuwe breedte en hoogte in pixels. De verhouding blijft staan, tenzij je dat uitzet.</p>
         <ol>
-          <li>Zet een PNG, JPEG, WebP of GIF neer.</li>
-          <li>Pas de breedte of de hoogte aan.</li>
-          <li>Sla het resultaat op.</li>
+          <li>Zet een of meer PNG-, JPEG-, WebP- of GIF-bestanden neer. De eerste staat in de editor.</li>
+          <li>Pas de breedte of de hoogte aan. Met Verhouding behouden geldt de breedte voor alle foto's en volgt de hoogte de verhouding van elke foto.</li>
+          <li>Sla het resultaat op, of bewaar alles in één zip.</li>
         </ol>
       </section>
       <section class="panel">

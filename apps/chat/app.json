@@ -1,7 +1,7 @@
 {
   "title": "Chat",
   "description": "Maak een sleutel, deel die, en stuur tekst of een bestand naar wie dezelfde sleutel zet.",
-  "version": "1.2.1",
+  "version": "1.2.4",
   "stage": "alpha",
   "tags": ["Tekst"]
 }

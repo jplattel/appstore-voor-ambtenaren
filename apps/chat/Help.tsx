@@ -4,7 +4,10 @@ export function ChatHelp() {
   return (
     <>
       <section class="panel">
-        <p>De sleutel ontstaat op dit apparaat. Berichten gaan versleuteld naar de ander, via de relays van Tailcat.</p>
+        <p>
+          De sleutel ontstaat op dit apparaat. Berichten gaan versleuteld naar de ander, via servers van Tailscale
+          (Tailcat). Daarvoor geldt het fair-use-beleid van Tailscale.
+        </p>
         <ol>
           <li>Kies Maak een sleutel en kopieer die.</li>
           <li>De ander plakt de sleutel en kiest Gebruik deze sleutel. Daarna kan die een bericht sturen.</li>

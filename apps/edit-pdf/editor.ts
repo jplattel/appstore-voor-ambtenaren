@@ -21,17 +21,22 @@ export function createPdf() {
   return PDFDocument.create()
 }
 
+// getPages() keeps a removed page in its list for a PDF that was loaded from
+// bytes, so walk the page tree by index instead: that reflects a delete at once.
 export function pageSummaries(doc: PDFDocument): PageSummary[] {
-  return doc.getPages().map((page) => {
+  const summaries: PageSummary[] = []
+  for (let index = 0; index < doc.getPageCount(); index += 1) {
+    const page = doc.getPage(index)
     const rotation = normalize(page.getRotation().angle)
     const { width, height } = page.getSize()
     const turned = rotation === 90 || rotation === 270
-    return {
+    summaries.push({
       widthMm: pointsToMm(turned ? height : width),
       heightMm: pointsToMm(turned ? width : height),
       rotation,
-    }
-  })
+    })
+  }
+  return summaries
 }
 
 export function addBlankPage(doc: PDFDocument, index: number) {

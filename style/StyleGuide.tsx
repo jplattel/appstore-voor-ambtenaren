@@ -1,4 +1,4 @@
-import { ExampleButton, Sidebar, SidebarSection } from '@shared/_components'
+import { BatchOutputs, ExampleButton, Sidebar, SidebarSection } from '@shared/_components'
 import '@shared/base.css'
 import { AppSettings, SettingsInfo } from '@shared/AppSettings'
 import { BrandHeader } from '@shared/BrandHeader'
@@ -208,6 +208,26 @@ export function StyleGuide() {
             <p class="status warning">Let op. Controleer de getallen voor je verdergaat.</p>
             <p class="status error">Fout. Kon het bestand niet lezen.</p>
             <p class="error">Een korte fout onder andere tekst.</p>
+          </section>
+
+          <section class="specimen">
+            <h2>Reeks</h2>
+            <p class="meta">
+              De uitkomsten van meerdere bestanden die met dezelfde instellingen zijn verwerkt. Elk bestand is los te
+              bewaren; bij meer dan één komt er een zip bij.
+            </p>
+            <div class="panel">
+              <BatchOutputs
+                total={3}
+                busy={false}
+                zipName="voorbeeld.zip"
+                results={[
+                  { name: 'foto-1.png', blob: new Blob(['een']) },
+                  { name: 'foto-2.png', blob: new Blob(['twee']) },
+                ]}
+                failures={[{ name: 'foto-3.gif', message: 'Kon de afbeelding niet lezen.' }]}
+              />
+            </div>
           </section>
 
           <section class="specimen">

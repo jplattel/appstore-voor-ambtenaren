@@ -1,4 +1,4 @@
-import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, useUndoKeys, type Notice } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { sampleImage } from '@shared/sampleImage'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
@@ -57,7 +57,13 @@ export function App() {
   const busyRef = useRef(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const dragRef = useRef<{ x: number; y: number } | null>(null)
+  const undoRef = useRef<Snapshot[]>([])
+  const redoRef = useRef<Snapshot[]>([])
+  const stateRef = useRef<Snapshot | null>(null)
+  const [, setHistoryTick] = useState(0)
   busyRef.current = busy
+  stateRef.current = { edit, marks, shapes, blurStrength, thickness, ink, label, output, quality }
+  useUndoKeys(undo, redo)
   const selected = outputOf(output)
   const problem = image ? sizeError(edit.width, edit.height) : null
   const draftMark =
@@ -141,6 +147,7 @@ export function App() {
       setImage(null)
       setPreview(null)
       clearDrawings()
+      clearHistory()
       setNotice({ kind: 'error', text: `${next.name} is geen PNG, JPEG, WebP of GIF.` })
       return false
     }
@@ -153,6 +160,7 @@ export function App() {
       setPreview(previewCopy(loaded, loaded.naturalWidth, loaded.naturalHeight))
       setEdit(neutral(loaded.naturalWidth, loaded.naturalHeight))
       clearDrawings()
+      clearHistory()
       setBlurStrength(defaultBlur)
       setOutput(suggestedOutput(detected))
       setQuality(92)
@@ -171,6 +179,7 @@ export function App() {
       setImage(null)
       setPreview(null)
       clearDrawings()
+      clearHistory()
       setNotice({
         kind: 'error',
         text: cause instanceof Error ? cause.message : 'Kon de afbeelding niet lezen.',
@@ -204,6 +213,7 @@ export function App() {
   }
 
   function turn(direction: 1 | -1) {
+    remember()
     setEdit((current) => ({
       ...current,
       quarter: turnQuarter(current.quarter, direction),
@@ -216,6 +226,7 @@ export function App() {
   }
 
   function flip(axis: 'x' | 'y') {
+    remember()
     setEdit((current) =>
       axis === 'x' ? { ...current, flipX: !current.flipX } : { ...current, flipY: !current.flipY },
     )
@@ -226,6 +237,7 @@ export function App() {
 
   function restore() {
     if (!image || !kind) return
+    remember()
     setEdit(neutral(image.naturalWidth, image.naturalHeight))
     clearDrawings()
     setBlurStrength(defaultBlur)
@@ -274,11 +286,61 @@ export function App() {
     setTool('blur')
   }
 
+  function remember() {
+    const current = stateRef.current
+    if (!current) return
+    undoRef.current.push(current)
+    if (undoRef.current.length > 50) undoRef.current.shift()
+    redoRef.current = []
+    setHistoryTick((value) => value + 1)
+  }
+
+  function apply(next: Snapshot) {
+    setEdit(next.edit)
+    setMarks(next.marks)
+    setShapes(next.shapes)
+    setBlurStrength(next.blurStrength)
+    setThickness(next.thickness)
+    setInk(next.ink)
+    setLabel(next.label)
+    setOutput(next.output)
+    setQuality(next.quality)
+    setDraft(null)
+  }
+
+  function undo() {
+    const current = stateRef.current
+    const previous = undoRef.current.pop()
+    if (!current || !previous) return
+    redoRef.current.push(current)
+    apply(previous)
+    stateRef.current = previous
+    setHistoryTick((value) => value + 1)
+  }
+
+  function redo() {
+    const current = stateRef.current
+    const next = redoRef.current.pop()
+    if (!current || !next) return
+    undoRef.current.push(current)
+    apply(next)
+    stateRef.current = next
+    setHistoryTick((value) => value + 1)
+  }
+
+  function clearHistory() {
+    undoRef.current = []
+    redoRef.current = []
+    setHistoryTick((value) => value + 1)
+  }
+
   function removeMark(index: number) {
+    remember()
     setMarks((current) => current.filter((_, item) => item !== index))
   }
 
   function removeShape(index: number) {
+    remember()
     setShapes((current) => current.filter((_, item) => item !== index))
   }
 
@@ -323,6 +385,7 @@ export function App() {
     if (isCover(tool)) {
       const mark = markFromPoints(start, end, tool)
       if (mark.w * box.width < 6 || mark.h * box.height < 6) return
+      remember()
       setMarks((current) => [...current, mark])
       return
     }
@@ -330,6 +393,7 @@ export function App() {
     const width = Math.abs(shape.x2 - shape.x1) * box.width
     const height = Math.abs(shape.y2 - shape.y1) * box.height
     if (tool === 'arrow' ? Math.hypot(width, height) < 6 : width < 6 || height < 6) return
+    remember()
     setShapes((current) => [...current, shape])
   }
 
@@ -367,6 +431,30 @@ export function App() {
             </section>
           </div>
           <Sidebar title="Bewerken" description="Sleep over de foto om af te dekken of te tekenen.">
+            <SidebarSection title="Geschiedenis">
+              <div class="actions">
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={busy || undoRef.current.length === 0}
+                  onClick={() => undo()}
+                >
+                  Terug
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={busy || redoRef.current.length === 0}
+                  onClick={() => redo()}
+                >
+                  Vooruit
+                </button>
+              </div>
+              <p class="meta">
+                Ctrl+Z gaat terug, Ctrl+Shift+Z vooruit. Draaien, spiegelen, vlakken en tekenen staan in de
+                geschiedenis.
+              </p>
+            </SidebarSection>
             <SidebarSection title="Afdekken">
               <div class="actions" role="group" aria-label="Soort afdekking">
                 <button
@@ -405,7 +493,14 @@ export function App() {
                     ))}
                   </ul>
                   <div class="actions">
-                    <button type="button" class="secondary" onClick={() => setMarks([])}>
+                    <button
+                      type="button"
+                      class="secondary"
+                      onClick={() => {
+                        remember()
+                        setMarks([])
+                      }}
+                    >
                       Vlakken wissen
                     </button>
                   </div>
@@ -474,7 +569,14 @@ export function App() {
                     ))}
                   </ul>
                   <div class="actions">
-                    <button type="button" class="secondary" onClick={() => setShapes([])}>
+                    <button
+                      type="button"
+                      class="secondary"
+                      onClick={() => {
+                        remember()
+                        setShapes([])
+                      }}
+                    >
                       Tekeningen wissen
                     </button>
                   </div>
@@ -679,6 +781,18 @@ function Slider({
 }
 
 type Tool = 'blur' | 'black' | ShapeKind
+
+type Snapshot = {
+  edit: Adjustments
+  marks: Mark[]
+  shapes: Shape[]
+  blurStrength: number
+  thickness: number
+  ink: string
+  label: string
+  output: OutputId
+  quality: number
+}
 
 const drawTools: { id: ShapeKind; label: string }[] = [
   { id: 'rect', label: 'Rechthoek' },

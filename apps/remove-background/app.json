@@ -1,6 +1,6 @@
 {
   "title": "Achtergrond verwijderen",
-  "description": "Maakt de achtergrond van een foto transparant. Het resultaat is een PNG. Alles gebeurt op dit apparaat.",
-  "version": "1.2.1",
+  "description": "Maakt de achtergrond van een of meer foto's transparant. Het resultaat is PNG, los of als zip. Alles gebeurt op dit apparaat.",
+  "version": "1.3.2",
   "tags": ["Afbeelding"]
 }

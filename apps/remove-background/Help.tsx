@@ -6,9 +6,9 @@ export function BackgroundHelp() {
       <section class="panel">
         <p>De achtergrond wordt transparant. Het resultaat is een PNG. Er wordt niets verstuurd.</p>
         <ol>
-          <li>Zet een PNG, JPEG, WebP of GIF neer, of kies een bestand.</li>
-          <li>Kies Verwijder de achtergrond en sla op.</li>
-          <li>Bewaar de PNG. Het raster laat de transparantie zien.</li>
+          <li>Zet een of meer PNG-, JPEG-, WebP- of GIF-bestanden neer, of kies bestanden.</li>
+          <li>Kies Verwijder de achtergrond. Bij meer foto's gebeurt dat één voor één.</li>
+          <li>Bewaar de PNG's los, of als één zip. Het raster laat de transparantie zien.</li>
         </ol>
       </section>
       <section class="panel">

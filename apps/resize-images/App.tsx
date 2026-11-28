@@ -1,4 +1,12 @@
-import { DropZone, previewDownload, Status, type Notice } from '@shared/_components'
+import {
+  BatchOutputs,
+  DropZone,
+  previewDownload,
+  Status,
+  type BatchFailure,
+  type BatchResult,
+  type Notice,
+} from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { sampleImage } from '@shared/sampleImage'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -7,6 +15,7 @@ import { detectImage, loadImage, outputFor, outputName, resizeImage, type ImageK
 
 export function App() {
   const [file, setFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<File[]>([])
   const [kind, setKind] = useState<ImageKind | null>(null)
   const [image, setImage] = useState<HTMLImageElement | null>(null)
   const [width, setWidth] = useState(0)
@@ -15,6 +24,8 @@ export function App() {
   const [lock, setLock] = useState(true)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [results, setResults] = useState<BatchResult[]>([])
+  const [failures, setFailures] = useState<BatchFailure[]>([])
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   busyRef.current = busy
@@ -47,34 +58,47 @@ export function App() {
   }, [previewUrl])
 
   async function loadFile(list: FileList | null) {
-    const next = list?.[0]
-    if (!next) return
-    const detected = detectImage(next)
-    if (!detected) {
+    const incoming = Array.from(list ?? [])
+    if (incoming.length === 0) return
+    const accepted = incoming.filter((item) => detectImage(item) !== null)
+    const rejected = incoming.filter((item) => detectImage(item) === null)
+    if (accepted.length === 0) {
       setFile(null)
+      setFiles([])
       setKind(null)
       setImage(null)
       setPreviewUrl(null)
-      setNotice({ kind: 'error', text: `${next.name} is geen PNG, JPEG, WebP of GIF.` })
+      setResults([])
+      setFailures([])
+      setNotice({ kind: 'error', text: `${incoming[0].name} is geen PNG, JPEG, WebP of GIF.` })
       return
     }
+    const first = accepted[0]
+    const detected = detectImage(first)
     setBusy(true)
     try {
-      const loaded = await loadImage(next)
-      setFile(next)
+      const loaded = await loadImage(first)
+      setFile(first)
+      setFiles(accepted)
       setKind(detected)
       setImage(loaded)
       setWidth(loaded.naturalWidth)
       setHeight(loaded.naturalHeight)
       setRatio(loaded.naturalWidth / loaded.naturalHeight || 1)
       setPreviewUrl(null)
-      const extra = list && list.length > 1 ? ' Alleen het eerste bestand wordt gebruikt.' : ''
+      setResults([])
+      setFailures([])
+      const gif = accepted.some((item) => detectImage(item) === 'gif')
+      const parts: string[] = []
+      if (accepted.length > 1) {
+        parts.push(`${accepted.length} afbeeldingen klaar. De eerste staat in de editor; de breedte geldt voor alle.`)
+      }
+      if (gif) parts.push('Een GIF wordt een stilstaand PNG van het eerste frame.')
+      if (rejected.length > 0) parts.push(`Geen afbeelding: ${rejected.join(', ')}.`)
       setNotice(
-        detected === 'gif'
-          ? { kind: 'warning', text: `Een GIF wordt een stilstaand PNG van het eerste frame.${extra}` }
-          : extra
-            ? { kind: 'info', text: extra.trim() }
-            : null,
+        parts.length === 0
+          ? null
+          : { kind: gif || rejected.length > 0 ? 'warning' : 'info', text: parts.join(' ') },
       )
     } catch (cause) {
       setNotice({
@@ -89,14 +113,22 @@ export function App() {
   function changeWidth(value: number) {
     setWidth(value)
     if (lock) setHeight(Math.max(1, Math.round(value / ratio)))
+    setResults([])
+    setFailures([])
   }
 
   function changeHeight(value: number) {
     setHeight(value)
     if (lock) setWidth(Math.max(1, Math.round(value * ratio)))
+    setResults([])
+    setFailures([])
   }
 
   async function save() {
+    if (files.length > 1) {
+      await saveAll()
+      return
+    }
     if (!file || !kind || !image) return
     setBusy(true)
     setNotice(null)
@@ -121,18 +153,74 @@ export function App() {
     }
   }
 
+  /* Bij meerdere foto's geldt de gekozen breedte voor alle. Met de verhouding
+     aan volgt de hoogte de verhouding van elke foto apart; zonder de
+     verhouding krijgt elke foto dezelfde breedte en hoogte. */
+  async function saveAll() {
+    setBusy(true)
+    setNotice(null)
+    setResults([])
+    setFailures([])
+    const nextResults: BatchResult[] = []
+    const nextFailures: BatchFailure[] = []
+    try {
+      for (const item of files) {
+        const detected = detectImage(item)
+        try {
+          if (!detected) throw new Error('Geen PNG, JPEG, WebP of GIF.')
+          const loaded = await loadImage(item)
+          const output = outputFor(detected)
+          const shape = loaded.naturalWidth / loaded.naturalHeight || 1
+          const targetHeight = lock ? Math.max(1, Math.round(width / shape)) : height
+          let blob = await resizeImage(loaded, width, targetHeight, output.mime)
+          let extension = output.extension
+          if (detected === 'webp' && blob.type !== 'image/webp') {
+            blob = await resizeImage(loaded, width, targetHeight, 'image/png')
+            extension = 'png'
+          }
+          nextResults.push({ name: outputName(item.name, extension, width, targetHeight), blob })
+          setResults([...nextResults])
+        } catch (cause) {
+          nextFailures.push({
+            name: item.name,
+            message: cause instanceof Error ? cause.message : 'Kon de afbeelding niet opslaan.',
+          })
+          setFailures([...nextFailures])
+        }
+      }
+      if (nextResults.length === 0) {
+        setNotice({ kind: 'error', text: 'Geen afbeelding opgeslagen.' })
+        return
+      }
+      setNotice({
+        kind: nextFailures.length > 0 ? 'warning' : 'success',
+        text: `${nextResults.length} van ${files.length} afbeeldingen opgeslagen.${
+          nextFailures.length > 0
+            ? ` Niet gelukt: ${nextFailures.map((item) => item.name).join(', ')}.`
+            : ' Bewaar ze los of als één zip.'
+        }`,
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const zipName = `${(file?.name ?? 'afbeeldingen').replace(/\.[^.]+$/, '') || 'afbeeldingen'}-${width}x${height}.zip`
+
   return (
     <div class="stack">
       <DropZone
-        hint="Zet hier een afbeelding neer, of kies een bestand."
-        label="Kies een afbeelding"
+        hint="Zet hier een of meer afbeeldingen neer, of kies bestanden."
+        label="Kies een of meer afbeeldingen"
         accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
-        onFiles={(files) => void loadFile(files)}
+        multiple
+        onFiles={(list) => void loadFile(list)}
       />
       {file && image ? (
         <section class="panel">
           <p>
             {file.name} is {image.naturalWidth} × {image.naturalHeight} pixels.
+            {files.length > 1 ? ` · ${files.length} afbeeldingen` : ''}
           </p>
           <div class="sizes">
             <label class="field">
@@ -157,14 +245,30 @@ export function App() {
             </label>
           </div>
           <label class="choice">
-            <input type="checkbox" checked={lock} onChange={(event) => setLock(event.currentTarget.checked)} />
+            <input
+              type="checkbox"
+              checked={lock}
+              onChange={(event) => {
+                setLock(event.currentTarget.checked)
+                setResults([])
+                setFailures([])
+              }}
+            />
             Verhouding behouden
           </label>
+          {files.length > 1 ? (
+            <p class="meta">
+              {lock
+                ? `De breedte van ${width} pixels geldt voor alle foto's. De hoogte volgt de verhouding van elke foto.`
+                : `Elke foto wordt ${width} × ${height} pixels, ook als dat niet de verhouding van de foto is.`}
+            </p>
+          ) : null}
           <p class="actions">
             <button type="button" disabled={busy} onClick={() => void save()}>
-              {busy ? 'Bezig…' : 'Opslaan'}
+              {busy ? 'Bezig…' : files.length > 1 ? `Alles opslaan (${files.length})` : 'Opslaan'}
             </button>
           </p>
+          <BatchOutputs total={files.length} results={results} failures={failures} busy={busy} zipName={zipName} />
           {previewUrl ? <img class="preview" src={previewUrl} alt="Verkleinde afbeelding" /> : null}
         </section>
       ) : null}

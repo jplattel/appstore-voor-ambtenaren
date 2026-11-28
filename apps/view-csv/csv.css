@@ -52,6 +52,40 @@ th {
   background: var(--panel);
 }
 
+th .column-search {
+  display: block;
+  width: 100%;
+  min-width: 7rem;
+  margin-top: 0.35rem;
+  padding: 0.3rem 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+/* De kolomkop is ook de sorteerkeuze. Hij ziet eruit als een kop, niet als een
+   knop, zodat de tabel rustig blijft. */
+button.sort-button {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+button.sort-button:hover {
+  color: var(--accent);
+  background: none;
+}
+
+.sort-mark {
+  color: var(--accent);
+}
+
 .meta {
   margin: 0.75rem 0 0;
   color: var(--muted);

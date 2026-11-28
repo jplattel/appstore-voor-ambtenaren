@@ -1,6 +1,6 @@
 {
   "title": "CSV bekijken",
-  "description": "Open een CSV, kies rijen en kolommen, kopieer die selectie of sla haar op als xlsx.",
-  "version": "1.2.1",
+  "description": "Open een of meer CSV's, zoek en sorteer, kies rijen en kolommen, kopieer die selectie of sla haar op als xlsx.",
+  "version": "1.4.2",
   "tags": ["Bestanden"]
 }

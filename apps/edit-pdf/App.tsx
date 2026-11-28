@@ -5,6 +5,7 @@ import {
   Sidebar,
   SidebarSection,
   Status,
+  useUndoKeys,
   type Notice,
 } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
@@ -40,6 +41,10 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   busyRef.current = busy
+  const undoRef = useRef<Uint8Array[]>([])
+  const redoRef = useRef<Uint8Array[]>([])
+  const [, setHistoryTick] = useState(0)
+  useUndoKeys(undo, redo)
 
   useEffect(() => {
     const stops = [
@@ -97,6 +102,66 @@ export function App() {
     }
   }, [doc, revision])
 
+  const historyLimit = 20
+
+  async function snapshotBytes(target: PDFDocument) {
+    try {
+      return await savePdf(target)
+    } catch {
+      return null
+    }
+  }
+
+  function pushUndo(bytes: Uint8Array) {
+    undoRef.current.push(bytes)
+    if (undoRef.current.length > historyLimit) undoRef.current.shift()
+    redoRef.current = []
+    setHistoryTick((value) => value + 1)
+  }
+
+  function clearHistory() {
+    undoRef.current = []
+    redoRef.current = []
+    setHistoryTick((value) => value + 1)
+  }
+
+  async function replaceDoc(bytes: Uint8Array, message: Notice) {
+    setBusy(true)
+    try {
+      const next = await openPdf(bytes)
+      setSelected(null)
+      await useDoc(next, message)
+    } catch (cause) {
+      setNotice({
+        kind: 'error',
+        text: cause instanceof Error ? cause.message : 'Kon de vorige stap niet terugzetten.',
+      })
+    } finally {
+      setBusy(false)
+      setHistoryTick((value) => value + 1)
+    }
+  }
+
+  async function undo() {
+    if (!doc || busyRef.current) return
+    const current = await snapshotBytes(doc)
+    if (!current) return
+    const previous = undoRef.current.pop()
+    if (!previous) return
+    redoRef.current.push(current)
+    await replaceDoc(previous, { kind: 'info', text: 'Laatste stap teruggedraaid.' })
+  }
+
+  async function redo() {
+    if (!doc || busyRef.current) return
+    const current = await snapshotBytes(doc)
+    if (!current) return
+    const next = redoRef.current.pop()
+    if (!next) return
+    undoRef.current.push(current)
+    await replaceDoc(next, { kind: 'info', text: 'Stap opnieuw uitgevoerd.' })
+  }
+
   function insertAt() {
     if (!doc || selected === null) return doc?.getPageCount() ?? 0
     return Math.min(selected + 1, doc.getPageCount())
@@ -127,6 +192,7 @@ export function App() {
       setFileName(file.name)
       setSelected(null)
       await useDoc(next, openedNotice(file.name, next.getPageCount()))
+      clearHistory()
     } catch (cause) {
       setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon deze PDF niet openen.' })
     } finally {
@@ -145,9 +211,11 @@ export function App() {
   async function blank() {
     setBusy(true)
     try {
+      const before = doc ? await snapshotBytes(doc) : null
       const next = await ensureDoc()
       const index = next === doc ? insertAt() : 0
       addBlankPage(next, index)
+      if (before) pushUndo(before)
       setSelected(index)
       await useDoc(next, { kind: 'info', text: `Lege pagina toegevoegd als pagina ${index + 1}.` })
     } finally {
@@ -169,6 +237,7 @@ export function App() {
     setBusy(true)
     const created = !doc
     try {
+      const before = doc ? await snapshotBytes(doc) : null
       const next = doc ?? (await createPdf())
       const index = created ? 0 : insertAt()
       const added = await appendFiles(next, known, index)
@@ -179,7 +248,11 @@ export function App() {
       if (created) {
         setFileName(downloadName(known.filter((file) => !added.failed.includes(file.name))))
         setSelected(null)
-      } else if (added.pages > 0) setSelected(index)
+        clearHistory()
+      } else {
+        setSelected(index)
+        if (before) pushUndo(before)
+      }
       await useDoc(next, addedNotice(added.pages, known, skipped, added.failed, added.notes, added.reason, created))
     } catch (cause) {
       setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon die bestanden niet toevoegen.' })
@@ -212,7 +285,9 @@ export function App() {
     if (!doc) return
     setBusy(true)
     try {
+      const before = await snapshotBytes(doc)
       await action()
+      if (before) pushUndo(before)
       await useDoc(doc, { kind: 'info', text: message })
     } catch (cause) {
       setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de PDF niet aanpassen.' })
@@ -350,6 +425,30 @@ export function App() {
           </div>
         </div>
         <Sidebar title="Toevoegen en opslaan">
+          <SidebarSection title="Geschiedenis">
+            <div class="actions">
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy || undoRef.current.length === 0}
+                onClick={() => void undo()}
+              >
+                Terug
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy || redoRef.current.length === 0}
+                onClick={() => void redo()}
+              >
+                Vooruit
+              </button>
+            </div>
+            <p class="meta">
+              Ctrl+Z gaat terug, Ctrl+Shift+Z vooruit. Toevoegen, verplaatsen, draaien en verwijderen staan in de
+              geschiedenis.
+            </p>
+          </SidebarSection>
           <SidebarSection title="Toevoegen">
             <div class="actions">
               <button type="button" disabled={busy} onClick={() => void blank()}>
