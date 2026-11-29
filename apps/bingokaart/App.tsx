@@ -1,6 +1,6 @@
-import { downloadBlob, Status, type Notice } from '@shared/_components'
+import { downloadBlob, Status, useUndoKeys, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { winningLines } from './bingo'
 import './bingo.css'
 import { cardPdf } from './cardPdf'
@@ -13,6 +13,12 @@ export function App() {
   const [marked, setMarked] = useState<number[]>([])
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
+  // Een nieuwe kaart of Wissen gooit alles weg wat je had aangekruist. Eén of
+  // twee stappen terug is genoeg om dat ongedaan te maken, en goedkoper dan
+  // elke aankruizing in de geschiedenis zetten: die zet je met dezelfde klik
+  // terug.
+  const pastRef = useRef<{ card: Call[]; marked: number[] }[]>([])
+  const [canUndo, setCanUndo] = useState(false)
   const markedSet = new Set(marked)
   markedSet.add(FREE_ID)
   const lines = winningLines(markedSet)
@@ -27,11 +33,36 @@ export function App() {
     })
   }, [])
 
+  function remember() {
+    pastRef.current = [...pastRef.current, { card, marked }].slice(-20)
+    setCanUndo(true)
+  }
+
   function fresh() {
+    remember()
     setCard(deal())
     setMarked([])
     setNotice(null)
   }
+
+  function clearMarks() {
+    if (userMarks.length === 0) return
+    remember()
+    setMarked([])
+    setNotice({ kind: 'info', text: 'De kaart is leeggemaakt. Met Terug staan de kruisjes weer.' })
+  }
+
+  function undo() {
+    const previous = pastRef.current[pastRef.current.length - 1]
+    if (!previous) return
+    pastRef.current = pastRef.current.slice(0, -1)
+    setCanUndo(pastRef.current.length > 0)
+    setCard(previous.card)
+    setMarked(previous.marked)
+    setNotice({ kind: 'info', text: 'De vorige kaart staat terug.' })
+  }
+
+  useUndoKeys(undo)
 
   function toggle(id: number) {
     if (id === FREE_ID) return
@@ -61,8 +92,18 @@ export function App() {
         <button type="button" class="secondary" disabled={busy} onClick={() => void save()}>
           {busy ? 'Bezig…' : 'Pdf opslaan'}
         </button>
-        <button type="button" class="secondary" disabled={userMarks.length === 0} onClick={() => setMarked([])}>
+        <button type="button" class="secondary" disabled={userMarks.length === 0} onClick={clearMarks}>
           Wissen
+        </button>
+        <button
+          type="button"
+          class="secondary"
+          disabled={!canUndo}
+          aria-keyshortcuts="Control+Z"
+          title="Zet de vorige kaart terug (Ctrl+Z)"
+          onClick={undo}
+        >
+          Terug
         </button>
       </div>
       <p class={`status ${lines.length > 0 ? 'success' : 'info'}`} role="status">

@@ -1,4 +1,4 @@
-import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, usePasteFiles, useUnsavedGuard, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, usePasteFiles, useUndoKeys, useUnsavedGuard, type Notice } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { acceptHandoff, openInApp } from '@shared/handoff'
 import type { ComponentChildren } from 'preact'
@@ -70,21 +70,6 @@ export function App() {
       void exampleDocument().then(({ file, strokes: sample }) => openRef.current(file, sample))
       return true
     })
-  }, [])
-
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (!(event.metaKey || event.ctrlKey)) return
-      const key = event.key.toLowerCase()
-      if (key !== 'z' && key !== 'y') return
-      const target = event.target
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
-      event.preventDefault()
-      if (key === 'y' || (key === 'z' && event.shiftKey)) redoRef.current()
-      else undoRef.current()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   useEffect(() => {
@@ -206,6 +191,7 @@ export function App() {
   }
   undoRef.current = undo
   redoRef.current = redo
+  useUndoKeys(undo, redo)
 
   function clearAll() {
     if (strokesRef.current.length === 0) return
