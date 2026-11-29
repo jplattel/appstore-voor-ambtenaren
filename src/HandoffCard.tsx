@@ -9,8 +9,10 @@ import { handoffRoutes } from './handoffRoutes'
    app dezelfde kaart, ook als er later een verbinding bij komt.
 
    De app meldt met `useHandoff` wanneer er iets klaarstaat en hoe hij het
-   bestand maakt. Zolang dat niet zo is, staat de kaart er wel maar zijn de
-   knoppen uit; de hint eronder zegt wat er nog ontbreekt. */
+   bestand maakt. Pas dan komt de kaart in beeld: een app waar nog niets in
+   staat toont geen rij uitgeschakelde knoppen. Tijdens het doorgeven blijft de
+   kaart staan, ook als de app `ready` even op false zet omdat hij bezig is,
+   zodat de melding die eruit komt niet met de kaart verdwijnt. */
 export function HandoffCard() {
   const slug = currentAppSlug()
   const routes = slug ? handoffRoutes.filter((route) => route.from === slug) : []
@@ -18,7 +20,7 @@ export function HandoffCard() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<Notice | null>(null)
 
-  if (routes.length === 0) return null
+  if (routes.length === 0 || (!source.ready && !busy)) return null
 
   async function give(to: string, label: string) {
     setBusy(true)
@@ -63,8 +65,8 @@ export function HandoffCard() {
         <h2 id="handoff-card-title">Doorgeven</h2>
         <p class="meta">
           {source.ready
-            ? 'Open de app en geef het resultaat meteen mee. Je hoeft het niet eerst op te slaan.'
-            : source.hint ?? 'Er is nog niets om door te geven.'}
+            ? 'Geef het resultaat meteen mee. Je hoeft het niet eerst op te slaan.'
+            : 'Bezig met doorgeven…'}
         </p>
       </header>
       <ul class="handoff-card-list">

@@ -1,6 +1,6 @@
 {
   "title": "PDF verkleinen",
   "description": "Maak een PDF kleiner, zodat hij in een e-mail of een uploadveld past. De pagina's worden afbeeldingen.",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "tags": ["Document"]
 }
