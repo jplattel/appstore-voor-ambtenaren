@@ -1,5 +1,6 @@
 import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
+import { acceptHandoff, openInApp } from '@shared/handoff'
 import { samplePdf } from '@shared/samplePdf'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -99,6 +100,18 @@ export function App() {
   }
   openRef.current = openFile
 
+  /* Een andere app kan deze openen en de PDF meteen meegeven, bijvoorbeeld
+     vanuit PDF bewerken: dan stempel je hier het woord CONCEPT erop. */
+  useEffect(
+    () =>
+      acceptHandoff((files) => {
+        const first = files[0]
+        if (!first) return
+        void openRef.current(first, files.length > 1 ? 'Alleen de eerste PDF is geopend.' : undefined)
+      }),
+    [],
+  )
+
   function openList(list: FileList | null) {
     const files = [...(list ?? [])]
     const pdfs = files.filter(isPdf)
@@ -120,6 +133,33 @@ export function App() {
       setNotice({ kind: 'success', text: `${name} opgeslagen.` })
     } catch (cause) {
       setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de PDF niet opslaan.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /* De gestempelde PDF meteen doorgeven, zonder eerst op te slaan. Zwart
+     lakken haalt de namen en nummers eruit voordat de PDF de deur uit gaat. */
+  async function handOff(slug: string, app: string) {
+    if (!bytes || watermarkLabel(text) === '' || busyRef.current) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      const stamped = await stampPdf(bytes, { text, color, strength, scope, pageIndex: page })
+      const name = pdfName(fileName, '-concept')
+      const outcome = await openInApp(slug, [
+        new File([new Uint8Array(stamped)], name, { type: 'application/pdf' }),
+      ])
+      if (outcome === 'sent') {
+        setNotice({ kind: 'success', text: `${name} is naar ${app} gestuurd.` })
+      } else if (outcome === 'same-tab') {
+        // De andere app staat nu in deze tab; een melding is niet meer te zien.
+        return
+      } else {
+        setNotice({ kind: 'warning', text: `Kon de PDF niet doorgeven. Open ${app} zelf en kies de PDF daar.` })
+      }
+    } catch (cause) {
+      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de PDF niet doorgeven.' })
     } finally {
       setBusy(false)
     }
@@ -246,6 +286,22 @@ export function App() {
                 </button>
               </p>
               <p class="meta">Wordt opgeslagen als {pdfName(fileName, '-concept')}.</p>
+            </SidebarSection>
+            <SidebarSection title="Doorgeven">
+              <p class="actions">
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={busy || watermarkLabel(text) === ''}
+                  onClick={() => void handOff('zwart-lakken', 'Zwart lakken')}
+                >
+                  Zwart lakken
+                </button>
+              </p>
+              <p class="meta">
+                Opent Zwart lakken en geeft deze PDF met de stempel meteen mee, om namen en nummers eruit te halen
+                voordat hij de deur uit gaat.
+              </p>
             </SidebarSection>
           </Sidebar>
         </div>

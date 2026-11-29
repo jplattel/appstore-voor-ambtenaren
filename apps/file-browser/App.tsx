@@ -1,5 +1,6 @@
 import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
+import { openInApp } from '@shared/handoff'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './browser.css'
 import {
@@ -115,6 +116,27 @@ export function App() {
     const type = kind === 'txt' ? 'text/plain;charset=utf-8' : 'text/csv;charset=utf-8'
     downloadBlob(new Blob([text], { type }), `${stem}.${kind}`)
     setNotice({ kind: 'success', text: `${stem}.${kind} opgeslagen.` })
+  }
+
+  /* Dezelfde lijst die de CSV-download maakt, meteen in CSV bekijken. Daar
+     kun je filteren, kolommen uitzetten en een selectie doorgeven. */
+  async function viewCsv() {
+    if (!source || scope.length === 0) return
+    const name = `${downloadStem(source.rootName)}.csv`
+    const outcome = await openInApp('view-csv', [
+      new File([listCsv(scope)], name, { type: 'text/csv;charset=utf-8' }),
+    ])
+    if (outcome === 'sent') {
+      setNotice({ kind: 'success', text: `${name} is naar CSV bekijken gestuurd.` })
+    } else if (outcome === 'same-tab') {
+      // De andere app staat nu in deze tab; een melding is niet meer te zien.
+      return
+    } else {
+      setNotice({
+        kind: 'warning',
+        text: 'Kon de lijst niet doorgeven. Kies Lijst downloaden (.csv) en open het bestand daar.',
+      })
+    }
   }
 
   async function saveZip() {
@@ -253,6 +275,9 @@ export function App() {
             </button>
             <button type="button" class="secondary" disabled={busy || scope.length === 0} onClick={() => void saveList('csv')}>
               Lijst downloaden (.csv)
+            </button>
+            <button type="button" class="secondary" disabled={busy || scope.length === 0} onClick={() => void viewCsv()}>
+              Naar CSV bekijken
             </button>
             <button type="button" disabled={busy || fileCount === 0} onClick={() => void saveZip()}>
               {busy ? 'Bezig…' : 'Opslaan als zip'}

@@ -68,11 +68,11 @@ export async function checkDist(root) {
   }
 }
 
-/* De kaart op het tabblad Samen komt uit `src/handoffRoutes.ts`. Die lijst
-   moet kloppen met wat de apps doen, anders wijst de winkel een knop aan die
-   er niet is. Wat hier wordt gecontroleerd:
+/* De verbindingen op het tabblad Verbindingen komen uit `src/handoffRoutes.ts`.
+   Die lijst moet kloppen met wat de apps doen, anders noemt de winkel een knop
+   die er niet is. Wat hier wordt gecontroleerd:
 
-   - elke pijl noemt twee apps die bestaan;
+   - elke regel noemt twee apps die bestaan;
    - de ontvangende app gebruikt `acceptHandoff`, anders komt het bestand
      nergens aan;
    - de gevende app noemt de slug van de ontvanger letterlijk, zodat een tik-

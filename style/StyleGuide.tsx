@@ -100,7 +100,7 @@ export function StyleGuide() {
             <h2>Thema</h2>
             <header class="page-header">
               <h1>Titel</h1>
-              <p class="lede">De schakelaar zit in het tandwiel linksonder en onthoudt de keuze.</p>
+              <p class="lede">De schakelaar zit in het tandwiel rechtsonder en onthoudt de keuze.</p>
               <div class="page-tools">
                 <ThemeSwitch />
               </div>
@@ -257,7 +257,7 @@ export function StyleGuide() {
           <section class="specimen">
             <h2>Instellingen</h2>
             <p class="meta">
-              Het tandwiel linksonder opent dit paneel. Hier staat het los, zonder vaste plek in de hoek.
+              Het tandwiel rechtsonder opent dit paneel. Hier staat het los, zonder vaste plek in de hoek.
             </p>
             <div class="settings-demo">
               <AppSettings />

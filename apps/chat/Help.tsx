@@ -15,6 +15,10 @@ export function ChatHelp() {
             Voor een antwoord maakt de ander ook een sleutel. Het eerste bericht neemt het antwoordadres mee. Of die
             plakt <code>#invite=</code> en de sleutel achter het eigen bestand: dan gaat het hallo vanzelf.
           </li>
+          <li>
+            Met Gesprek zwart lakken gaat het gesprek als tekst naar Zwart lakken, om namen en nummers eruit te halen
+            voordat je het doorgeeft. De bestanden zelf gaan niet mee; hun naam staat wel in de tekst.
+          </li>
         </ol>
       </section>
       <section class="panel">

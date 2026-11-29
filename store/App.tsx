@@ -8,7 +8,7 @@ import { BrandHeader } from '@shared/BrandHeader'
 import { StoreFooter } from '@shared/StoreFooter'
 import { CardArt, cardArtKind, tagArt } from './CardArt'
 import { DownloadDialog } from './DownloadDialog'
-import { HandoffGraph } from './HandoffGraph'
+import { HandoffViews } from './HandoffViews'
 import { IdeaForm } from './IdeaForm'
 import { readStorePick } from './pick'
 
@@ -419,8 +419,10 @@ export function App() {
         </div>
         {/* De apps-pagina staat hierboven en hoort bij de state van deze pagina.
             De overige panelen komen uit `site.json`, in dezelfde volgorde als de
-            balk. `kind: 'idea'` is het formulier; elk ander paneel is tekst met
-            een kop, alinea's en eventueel de vingerafdrukken uit de build. */}
+            balk. `kind: 'idea'` is het formulier; `kind: 'graph'` zijn de
+            verbindingen tussen de apps, met een kaart en een lijst; elk ander
+            paneel is tekst met een kop, alinea's en eventueel de
+            vingerafdrukken uit de build. */}
         {pages
           .filter((page) => page.kind !== 'apps')
           .map((page) => (
@@ -440,7 +442,7 @@ export function App() {
                   {(page.paragraphs ?? []).map((text, index) => (
                     <p key={`${page.id}-${index}`}>{text}</p>
                   ))}
-                  <HandoffGraph apps={apps} href={(slug) => appHref({ slug })} />
+                  <HandoffViews apps={apps} href={(slug) => appHref({ slug })} />
                 </section>
               ) : (
                 <section class={`panel ${page.id}`}>

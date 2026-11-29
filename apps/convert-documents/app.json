@@ -1,6 +1,6 @@
 {
   "title": "Documenten omzetten",
   "description": "Zet een of meer DOCX-, PDF- of PPTX-bestanden om naar Markdown, Word, PDF, HTML of tekst. De oorspronkelijke opmaak wordt niet gekopieerd.",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "tags": ["Document", "Omzetten"]
 }

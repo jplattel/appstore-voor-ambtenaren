@@ -4,9 +4,36 @@ import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs'
 
 globalThis.pdfjsWorker = { WorkerMessageHandler }
 
+/* Elke soort platte tekst is welkom: Markdown, TXT, CSV, JSON, noem maar op.
+   De app beoordeelt de leesbaarheid van de inhoud en heeft niets aan het
+   soort bestand. Een tekstsoort die de browser als text/… aanmerkt, komt er
+   ook in, ook als de extentie onbekend is. */
+const textExtensions = new Set([
+  'txt',
+  'text',
+  'md',
+  'markdown',
+  'mdown',
+  'mkd',
+  'mkdn',
+  'rst',
+  'log',
+  'csv',
+  'tsv',
+  'json',
+  'xml',
+  'html',
+  'htm',
+  'yml',
+  'yaml',
+  'srt',
+  'vtt',
+  'tex',
+])
+
 export async function readTextFile(file: File) {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
-  if (extension === 'txt' || extension === 'md' || extension === 'text') {
+  if (textExtensions.has(extension) || file.type.toLowerCase().startsWith('text/')) {
     const text = (await file.text()).replace(/^\uFEFF/, '')
     assertText(text, `${file.name} is leeg.`)
     return text
@@ -20,9 +47,13 @@ export async function readTextFile(file: File) {
     return readPdf(await file.arrayBuffer())
   }
   if (extension === 'doc' || extension === 'ppt' || extension === 'xls') {
-    throw new Error(`${file.name} is een ouder Office-bestand. Kies een TXT-, Markdown-, DOCX- of PDF-bestand.`)
+    throw new Error(
+      `${file.name} is een ouder Office-bestand. Kies een tekstbestand (TXT, Markdown, CSV, …), een DOCX-bestand of een PDF.`,
+    )
   }
-  throw new Error(`${file.name} is geen TXT-, Markdown-, DOCX- of PDF-bestand.`)
+  throw new Error(
+    `${file.name} is geen tekst-, DOCX- of PDF-bestand. Kies een TXT-, Markdown-, CSV-, DOCX- of PDF-bestand.`,
+  )
 }
 
 async function readPdf(buffer: ArrayBuffer) {

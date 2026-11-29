@@ -13,6 +13,10 @@ export function MboxHelp() {
           <li>Kies een bericht in de lijst om het Markdown-bestand te bekijken.</li>
           <li>Kies een patroon voor de bestandsnamen.</li>
           <li>Download één bestand, of de hele set als zip.</li>
+          <li>
+            Met Zwart lakken gaat het bericht dat je bekijkt naar Zwart lakken, dat namen, adressen en nummers eruit
+            haalt. Handig als je een mail wilt doorsturen of openbaar maken.
+          </li>
         </ol>
       </section>
       <section class="panel">

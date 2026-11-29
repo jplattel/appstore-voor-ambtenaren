@@ -9,6 +9,10 @@ export function BrowserHelp() {
           <li>Zet een map neer, of kies er een.</li>
           <li>Zoek op paden, markeer favorieten, of open een submap.</li>
           <li>Exporteer de lijst, of sla de huidige map, zoekopdracht of favorieten op als zip.</li>
+          <li>
+            Met Naar CSV bekijken gaat dezelfde lijst meteen naar CSV bekijken, om te filteren, kolommen uit te zetten
+            en een selectie te bewaren of door te geven.
+          </li>
         </ol>
       </section>
       <section class="panel">

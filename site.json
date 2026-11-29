@@ -5,14 +5,15 @@
   "pages": [
     { "id": "apps", "label": "Apps", "kind": "apps" },
     {
-      "id": "integraties",
-      "label": "Integraties",
+      "id": "verbindingen",
+      "label": "Verbindingen",
       "kind": "graph",
       "heading": "Welke apps werken samen",
       "paragraphs": [
         "Sommige apps geven een bestand aan een andere app door, zonder dat je het eerst opslaat en weer opzoekt. Bij PDF bewerken staat bijvoorbeeld Teken op deze PDF, en bij Afbeelding bewerken staat Naar PDF.",
-        "Elke pijl op de kaart is zo'n knop. De andere app opent in een nieuw venster en krijgt het bestand meteen mee. Je hoeft niets te downloaden en er gaat niets naar een server: ook dit gebeurt op je eigen computer.",
-        "De meeste apps hebben geen doorgeefknop nodig. Ze staan onderaan de kaart, want een app die alleen werkt is geen gemis."
+        "Je kunt de verbindingen op twee manieren bekijken. De kaart zet elke app als stip neer en elke doorgeefknop als pijl; de lijst zet de apps onder elkaar met hun knoppen erbij. De schakelaar daarboven wisselt tussen die twee, en je keuze blijft op dit apparaat staan.",
+        "De andere app opent in een nieuw venster en krijgt het bestand meteen mee. Je hoeft niets te downloaden en er gaat niets naar een server: ook dit gebeurt op je eigen computer.",
+        "De meeste apps hebben geen doorgeefknop nodig. Ze staan onder de kaart of de lijst, want een app die alleen werkt is geen gemis."
       ]
     },
     {

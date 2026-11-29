@@ -170,7 +170,7 @@ h4 {
   padding-bottom: 5.5rem;
 }
 
-/* Ook op de store: het tandwiel staat linksonder, dus de laatste kaart moet
+/* Ook op de store: het tandwiel staat rechtsonder, dus de laatste kaart moet
    er niet onder verdwijnen. */
 .page {
   padding-bottom: 5.5rem;
@@ -516,15 +516,16 @@ footer p {
   color: var(--muted);
 }
 
-/* Het tandwiel linksonder op elke app en op de store. Het houdt de
+/* Het tandwiel rechtsonder op elke app en op de store. Het houdt de
    themaschakelaar bij de hand en noemt de versie, de bouwdatum en een
    vingerafdruk van de code. De kop houdt zo alleen de titel, de omschrijving
-   en de hulpknop. */
+   en de hulpknop. Rechtsonder staat het aan de kant waar de tekst ophoudt,
+   dus je kijkt er tijdens het lezen niet tegenaan. */
 button.settings-cog {
   position: fixed;
   z-index: 30;
+  right: 1rem;
   bottom: 1rem;
-  left: 1rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -551,12 +552,15 @@ button.settings-cog[aria-expanded='true'] {
 }
 
 dialog.settings-card {
+  box-sizing: border-box;
   position: fixed;
   z-index: 31;
   top: auto;
-  right: auto;
+  right: 1rem;
   bottom: 4.25rem;
-  left: 1rem;
+  left: auto;
+  /* De breedte is de hele kaart, met de rand en de vulling erbij: anders
+     steekt hij op een smal scherm een stukje voorbij de rand waar hij staat. */
   width: min(19rem, calc(100% - 2rem));
   max-height: calc(100vh - 6rem);
   margin: 0;

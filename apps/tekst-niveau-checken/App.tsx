@@ -82,7 +82,7 @@ export function App() {
             </label>
             <p class="actions">
               <FileButton
-                accept=".txt,.md,.text,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                accept=".txt,.text,.md,.markdown,.mdown,.mkd,.mkdn,.rst,.log,.csv,.tsv,.json,.xml,.html,.htm,.yml,.yaml,.srt,.vtt,.tex,.docx,.pdf,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 secondary
                 onFiles={openList}
               >

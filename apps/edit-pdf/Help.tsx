@@ -28,7 +28,9 @@ export function PdfHelp() {
           <code>5-</code> voor de rest. Elk deel wordt een eigen PDF in een zip. Bij <strong>Doorgeven</strong> geef je
           deze PDF meteen aan een andere app, zonder eerst op te slaan: met <strong>Teken op deze PDF</strong> open je
           PDF tekenen, met <strong>Open in PDF verkleinen</strong> maak je hem klein genoeg voor een e-mail, en met{' '}
-          <strong>Zwart lakken</strong> haal je namen en nummers eruit voordat de PDF ergens heen gaat.
+          <strong>Zwart lakken</strong> haal je namen en nummers eruit voordat de PDF ergens heen gaat, en met{' '}
+          <strong>Concept stempelen</strong> open je PDF concept en gaat de PDF meteen mee om het woord CONCEPT erop te
+          zetten.
         </p>
         <ol>
           <li>Zet PDF's, afbeeldingen, Word- of Excel-bestanden neer, of begin met een lege pagina.</li>

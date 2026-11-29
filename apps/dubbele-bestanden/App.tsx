@@ -1,5 +1,6 @@
 import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
+import { openInApp } from '@shared/handoff'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './duplicates.css'
 import { sourceFromFileList, sourceFromTransfer, type Source } from './read'
@@ -75,6 +76,27 @@ export function App() {
     setNotice({ kind: 'success', text: `${name} opgeslagen.` })
   }
 
+  /* Dezelfde CSV als de download meteen in CSV bekijken, om de groepen te
+     filteren of er een selectie uit te bewaren. */
+  async function viewCsv() {
+    if (!report) return
+    const name = listName(report.rootName, 'csv')
+    const outcome = await openInApp('view-csv', [
+      new File([reportCsv(report)], name, { type: 'text/csv;charset=utf-8' }),
+    ])
+    if (outcome === 'sent') {
+      setNotice({ kind: 'success', text: `${name} is naar CSV bekijken gestuurd.` })
+    } else if (outcome === 'same-tab') {
+      // De andere app staat nu in deze tab; een melding is niet meer te zien.
+      return
+    } else {
+      setNotice({
+        kind: 'warning',
+        text: 'Kon de lijst niet doorgeven. Kies Lijst downloaden (.csv) en open het bestand daar.',
+      })
+    }
+  }
+
   return (
     <div class="stack">
       <DropZone
@@ -115,6 +137,9 @@ export function App() {
             </button>
             <button type="button" class="secondary" disabled={busy} onClick={() => save('csv')}>
               Lijst downloaden (.csv)
+            </button>
+            <button type="button" class="secondary" disabled={busy} onClick={() => void viewCsv()}>
+              Naar CSV bekijken
             </button>
           </p>
         </section>

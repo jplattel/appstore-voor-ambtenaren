@@ -808,6 +808,14 @@ export function App() {
               >
                 Zwart lakken
               </button>
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy || !doc || pages.length === 0}
+                onClick={() => void handOff('pdf-concept', 'PDF concept')}
+              >
+                Concept stempelen
+              </button>
             </div>
             <p class="meta">Opent de app en geeft deze PDF meteen mee.</p>
           </SidebarSection>

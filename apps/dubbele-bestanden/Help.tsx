@@ -9,6 +9,10 @@ export function DuplicateHelp() {
           <li>Zet een map neer, of kies er een.</li>
           <li>Bestanden met dezelfde inhoud komen in een groep.</li>
           <li>Sla de lijst op als tekst of csv.</li>
+          <li>
+            Met Naar CSV bekijken gaat dezelfde lijst meteen naar CSV bekijken, om de groepen te filteren en er een
+            selectie uit te bewaren of door te geven.
+          </li>
         </ol>
       </section>
       <section class="panel">

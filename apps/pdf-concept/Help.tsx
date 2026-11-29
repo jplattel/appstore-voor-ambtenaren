@@ -12,13 +12,17 @@ export function ConceptHelp() {
         </p>
         <ol>
           <li>Zet een PDF neer.</li>
+          <li>
+            Komt de PDF uit PDF bewerken, dan staat hij hier al in: daar kies je Concept stempelen en gaat de PDF
+            meteen mee.
+          </li>
           <li>Kies bij Tekst de tekst of een van de voorbeelden.</li>
           <li>Kies bij Opmaak de kleur en hoe sterk het watermerk is.</li>
           <li>
             Bekijk de pagina's in het werkvlak. Met Vorige en Volgende bij Pagina blader je, en je kiest of elke pagina
             een watermerk krijgt of alleen de pagina die je ziet. Het voorbeeld is wat er opgeslagen wordt.
           </li>
-          <li>Sla de PDF op bij Opslaan.</li>
+          <li>Sla de PDF op bij Opslaan, of geef hem bij Doorgeven meteen aan Zwart lakken.</li>
         </ol>
       </section>
       <section class="panel">

@@ -1,6 +1,6 @@
 import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
-import { setExampleFiller } from '@shared/exampleFill'
-import { openInApp } from '@shared/handoff'
+import { asFileList, setExampleFiller } from '@shared/exampleFill'
+import { acceptHandoff, openInApp } from '@shared/handoff'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import './csv.css'
 import {
@@ -74,6 +74,17 @@ export function App() {
         setCopyText(null)
         setNotice({ kind: 'info', text: 'adressen.csv staat klaar. De kolom telefoon staat uit.' })
         return true
+      }),
+    [],
+  )
+
+  /* Een andere app kan deze openen en een of meer CSV-bestanden meegeven,
+     bijvoorbeeld de lijst uit Bestanden zoeken of de groepen uit Dubbele
+     bestanden. Die komen binnen als bij Kies bestanden. */
+  useEffect(
+    () =>
+      acceptHandoff((files) => {
+        if (files.length > 0) void openFiles(asFileList(...files))
       }),
     [],
   )
@@ -313,24 +324,62 @@ export function App() {
     }
   }
 
+  /* De naam van het tekstbestand met de selectie. Zonder bruikbare naam uit
+     het CSV-bestand heet het simpelweg selectie.txt. */
+  function selectionName() {
+    const stem = (fileName ?? '').replace(/\.[^.]+$/, '').trim()
+    return stem ? `${stem}-selectie.txt` : 'selectie.txt'
+  }
+
+  /* De selectie als platte tekst, met bovenaan de bron en hoeveel rijen en
+     kolommen erin staan. Dezelfde tekst gaat naar het tekstbestand en naar een
+     andere app, zodat daar te zien is waar hij vandaan komt. */
+  function selectionText(rows: string[][]) {
+    const columns = rows[0]?.length ?? 0
+    const counts = `${countFormat.format(picked.length)} van ${countFormat.format(table?.rows.length ?? 0)} rijen · ${countFormat.format(columns)} ${columns === 1 ? 'kolom' : 'kolommen'}`
+    return `${fileName ?? 'selectie'}\n${counts}\n${toTextTable(rows)}\n`
+  }
+
   /* De selectie als platte tekst: één regel per rij, de kolommen uitgelijnd.
      Zo gaat dezelfde inhoud mee naar een tekstvak, een mail of een andere app. */
   function saveText() {
     const rows = chosenRows()
     if (!rows || !fileName) return
-    const name = `${fileStem(fileName)}-selectie.txt`
-    downloadBlob(new Blob([`${toTextTable(rows)}\n`], { type: 'text/plain;charset=utf-8' }), name)
+    const name = selectionName()
+    downloadBlob(new Blob([selectionText(rows)], { type: 'text/plain;charset=utf-8' }), name)
     setNotice({ kind: 'success', text: `${name} opgeslagen, één regel per rij.` })
   }
 
   async function handOffText() {
     const rows = chosenRows()
     if (!rows || !fileName) return
-    const name = `${fileStem(fileName)}-selectie.txt`
-    const text = `${toTextTable(rows)}\n`
-    const outcome = await openInApp('tekst-niveau-checken', [new File([text], name, { type: 'text/plain' })])
+    const name = selectionName()
+    const outcome = await openInApp('tekst-niveau-checken', [
+      new File([selectionText(rows)], name, { type: 'text/plain;charset=utf-8' }),
+    ])
     if (outcome === 'sent') {
       setNotice({ kind: 'success', text: `De selectie is naar Tekstniveau checken gestuurd als ${name}.` })
+    } else if (outcome === 'same-tab') {
+      return
+    } else {
+      setNotice({
+        kind: 'warning',
+        text: 'Kon de selectie niet doorgeven. Kies Opslaan als tekst en open het bestand daar.',
+      })
+    }
+  }
+
+  /* Dezelfde tekst naar Zwart lakken, om telefoonnummers, namen of andere
+     persoonsgegevens uit de selectie te halen voordat je hem deelt. */
+  async function handOffRedact() {
+    const rows = chosenRows()
+    if (!rows || !fileName) return
+    const name = selectionName()
+    const outcome = await openInApp('zwart-lakken', [
+      new File([selectionText(rows)], name, { type: 'text/plain;charset=utf-8' }),
+    ])
+    if (outcome === 'sent') {
+      setNotice({ kind: 'success', text: `De selectie is naar Zwart lakken gestuurd als ${name}.` })
     } else if (outcome === 'same-tab') {
       return
     } else {
@@ -595,6 +644,9 @@ export function App() {
             </button>
             <button type="button" class="secondary" disabled={!canExport || saving} onClick={() => void handOffText()}>
               Taalniveau checken
+            </button>
+            <button type="button" class="secondary" disabled={!canExport || saving} onClick={() => void handOffRedact()}>
+              Zwart lakken
             </button>
           </p>
           {copyText ? <textarea rows={6} readOnly value={copyText} /> : null}

@@ -89,23 +89,24 @@ export function App() {
     setNotice({ kind: 'success', text: `${filename} opgeslagen.` })
   }
 
-  /* De code als pagina in PDF bewerken, om hem af te drukken en op te hangen.
-     De afbeelding gaat rechtstreeks mee; eerst bewaren hoeft niet. */
-  async function handOffPdf() {
+  /* De code meteen aan een andere app geven, zonder eerst op te slaan: als
+     pagina in PDF bewerken om hem af te drukken, of als beeld in Afbeelding
+     bewerken om er iets bij te zetten. */
+  async function handOff(slug: string, app: string) {
     if (!imageUrl || busy) return
     setBusy(true)
     setNotice(null)
     try {
-      const outcome = await openInApp('edit-pdf', [new File([dataUrlBlob(imageUrl)], filename, { type: 'image/png' })])
+      const outcome = await openInApp(slug, [new File([dataUrlBlob(imageUrl)], filename, { type: 'image/png' })])
       if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: `De QR-code is naar PDF bewerken gestuurd als ${filename}.` })
+        setNotice({ kind: 'success', text: `De QR-code is naar ${app} gestuurd als ${filename}.` })
       } else if (outcome === 'same-tab') {
         // De andere app staat nu in deze tab; een melding is niet meer te zien.
         return
       } else {
         setNotice({
           kind: 'warning',
-          text: 'Kon de code niet doorgeven. Open PDF bewerken zelf en kies de PNG daar.',
+          text: `Kon de code niet doorgeven. Open ${app} zelf en kies de PNG daar.`,
         })
       }
     } finally {
@@ -185,13 +186,27 @@ export function App() {
           <button type="button" class="secondary" disabled={!imageUrl || busy} onClick={download}>
             Download de PNG
           </button>
-          <button type="button" class="secondary" disabled={!imageUrl || busy} onClick={() => void handOffPdf()}>
+          <button
+            type="button"
+            class="secondary"
+            disabled={!imageUrl || busy}
+            onClick={() => void handOff('edit-pdf', 'PDF bewerken')}
+          >
             Naar PDF
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            disabled={!imageUrl || busy}
+            onClick={() => void handOff('edit-image', 'Afbeelding bewerken')}
+          >
+            Naar Afbeelding bewerken
           </button>
         </p>
         {imageUrl ? (
           <p class="meta">
-            Met Naar PDF zet je de code op een A4 in PDF bewerken, om hem af te drukken. De afbeelding gaat
+            Met Naar PDF zet je de code op een A4 in PDF bewerken, om hem af te drukken. Met Naar Afbeelding bewerken
+            open je de PNG in Afbeelding bewerken, om er een pijl, kader of tekst bij te zetten. De afbeelding gaat
             meteen mee.
           </p>
         ) : null}

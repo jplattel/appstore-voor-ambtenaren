@@ -10,7 +10,7 @@ type Info = Pick<AppMeta, 'stage' | 'version' | 'contributors'>
 const stageName: Record<AppStage, string> = { alpha: 'Alpha', beta: 'Beta' }
 
 /**
- * Het tandwiel linksonder. Het houdt de schakelaar voor het thema uit de kop,
+ * Het tandwiel rechtsonder. Het houdt de schakelaar voor het thema uit de kop,
  * zodat de titel en de omschrijving bovenaan de ruimte houden. In hetzelfde
  * paneel staat welke versie er ligt, wanneer die gebouwd is en een
  * vingerafdruk van de code, voor als iemand wil weten of een kopie klopt.

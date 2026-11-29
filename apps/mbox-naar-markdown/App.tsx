@@ -7,6 +7,7 @@ import {
   type Notice,
 } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
+import { openInApp } from '@shared/handoff'
 import JSZip from 'jszip'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import './mail.css'
@@ -169,6 +170,37 @@ export function App() {
     setNotice({ kind: 'success', text: `${name} opgeslagen.` })
   }
 
+  /* Een bericht gaat rechtstreeks naar Zwart lakken, zonder eerst op te slaan.
+     In een mail staan vaak namen, adressen en nummers die je niet wilt delen. */
+  async function handOffRedact() {
+    if (!selectedMessage || busyRef.current) return
+    const name = names[selected]
+    busyRef.current = true
+    setBusy(true)
+    setNotice(null)
+    try {
+      const outcome = await openInApp('zwart-lakken', [
+        new File([selectedMessage.markdown], name, { type: 'text/markdown;charset=utf-8' }),
+      ])
+      if (outcome === 'sent') {
+        setNotice({ kind: 'success', text: `${name} is naar Zwart lakken gestuurd.` })
+      } else if (outcome === 'same-tab') {
+        // De andere app staat nu in deze tab; een melding is niet meer te zien.
+        return
+      } else {
+        setNotice({
+          kind: 'warning',
+          text: 'Kon het bericht niet doorgeven. Open Zwart lakken zelf en kies het Markdown-bestand daar.',
+        })
+      }
+    } catch (cause) {
+      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon het bericht niet doorgeven.' })
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
+  }
+
   function clear() {
     if (busyRef.current) return
     setArchive(null)
@@ -238,6 +270,9 @@ export function App() {
                     </button>
                     <button type="button" class="secondary" disabled={busy} onClick={() => void downloadZip()}>
                       {busy ? 'Bezig…' : 'Download de zip'}
+                    </button>
+                    <button type="button" class="secondary" disabled={busy} onClick={() => void handOffRedact()}>
+                      Zwart lakken
                     </button>
                   </p>
                 </>

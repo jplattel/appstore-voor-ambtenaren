@@ -10,6 +10,10 @@ export function MarkdownHelp() {
           <li>Klik een Markdownbestand in de boom.</li>
           <li>Kies Bron voor de tekst, Opmaak om met iconen te bewerken, of Lezen voor het resultaat.</li>
           <li>Kies Sla op in de map, of gebruik Ctrl+S of Cmd+S. Het bestand in de map wordt gewijzigd.</li>
+          <li>
+            Met Zwart lakken gaat de tekst die je ziet naar Zwart lakken, dat namen, adressen en nummers eruit haalt. Met
+            Taalniveau checken opent Tekstniveau checken en gaat dezelfde tekst mee.
+          </li>
         </ol>
       </section>
       <section class="panel">

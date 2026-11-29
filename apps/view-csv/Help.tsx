@@ -37,7 +37,12 @@ export function CsvHelp() {
           <li>
             Met Doorgeven gaat het resultaat meteen naar een andere app. Naar PDF bewerken legt de PDF als pagina's in
             PDF bewerken, om hem bij een brief te leggen of te splitsen. Taalniveau checken opent Tekstniveau checken
-            met de tekst erin, om te zien hoe makkelijk die leest.
+            met de tekst erin, om te zien hoe makkelijk die leest. Zwart lakken opent Zwart lakken met dezelfde tekst,
+            om telefoonnummers, namen of andere persoonsgegevens eruit te halen voordat je de selectie deelt.
+          </li>
+          <li>
+            Komt de lijst uit een andere app, zoals Bestanden zoeken of Dubbele bestanden, dan opent deze app met dat
+            CSV-bestand er al in.
           </li>
         </ol>
       </section>

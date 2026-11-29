@@ -1,5 +1,6 @@
 import { downloadBlob, FileButton, Status, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
+import { openInApp } from '@shared/handoff'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './chat.css'
 import { errorText } from './boot'
@@ -151,6 +152,35 @@ export function App() {
 
   const peerReady = peerAddr !== '' && peerInput.trim() === peerAddr
 
+  /* Het gesprek als tekst naar Zwart lakken, om namen, telefoonnummers of
+     andere persoonsgegevens eruit te halen voordat je het doorstuurt. De
+     bestanden zelf gaan niet mee; hun naam staat wel in de tekst. */
+  async function handOffTranscript() {
+    const text = lines
+      .map((line) => {
+        if (line.kind === 'system') return line.text
+        const said = line.file ? `${line.text} [bestand: ${line.file.name}]`.trim() : line.text
+        return `${line.name}: ${said}`
+      })
+      .join('\n')
+    if (text.trim() === '') return
+    const name = 'gesprek.txt'
+    const outcome = await openInApp('zwart-lakken', [
+      new File([`${text}\n`], name, { type: 'text/plain;charset=utf-8' }),
+    ])
+    if (outcome === 'sent') {
+      setNotice({ kind: 'success', text: `Het gesprek is naar Zwart lakken gestuurd als ${name}.` })
+    } else if (outcome === 'same-tab') {
+      // De andere app staat nu in deze tab; een melding is niet meer te zien.
+      return
+    } else {
+      setNotice({
+        kind: 'warning',
+        text: 'Kon het gesprek niet doorgeven. Open Zwart lakken zelf en plak de tekst daar.',
+      })
+    }
+  }
+
   async function copyValue(value: string, success: string) {
     try {
       await navigator.clipboard.writeText(value)
@@ -253,6 +283,13 @@ export function App() {
         {peerReady ? null : (
           <p class="meta">Zet eerst de sleutel van de ander. Daarna kun je een bericht typen en versturen.</p>
         )}
+        {lines.length > 0 ? (
+          <p class="actions">
+            <button type="button" class="secondary" onClick={() => void handOffTranscript()}>
+              Gesprek zwart lakken
+            </button>
+          </p>
+        ) : null}
         <label class="field">
           Bericht
           <textarea
