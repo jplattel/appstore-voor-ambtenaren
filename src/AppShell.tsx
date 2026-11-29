@@ -34,8 +34,13 @@ export function AppShell({
           <div class="page-body">{children}</div>
         </main>
         <StoreFooter />
-        <AppSettings meta={meta} />
-        <Shortcuts extra={shortcuts} />
+        {/* Eén pil rechtsonder: het vraagteken voor de toetsen en het
+            tandwiel voor de instellingen. De volgorde houdt het tandwiel op
+            zijn oude plek, in de hoek, en laat het vraagteken ervoor groeien. */}
+        <div class="corner-actions">
+          <Shortcuts extra={shortcuts} />
+          <AppSettings meta={meta} />
+        </div>
       </div>
     </>
   )

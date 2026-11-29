@@ -54,10 +54,13 @@
   margin-bottom: 0.75rem;
 }
 
-/* Het toetsenknopje hoort linksonder in het scherm; in de galerij staat het in
-   de rij, zodat het niet over de rest van de pagina hangt. */
-.chip-demo button.shortcuts-chip {
+/* De pil met het vraagteken en het tandwiel hoort rechtsonder in het scherm; in
+   de galerij staat hij in de rij, zodat hij niet over de rest van de pagina
+   hangt. `inline-flex` houdt hem zo breed als zijn twee knoppen, net als in de
+   hoek, waar `position: fixed` hem krimpt. */
+.corner-demo .corner-actions {
   position: static;
+  display: inline-flex;
 }
 
 /* De ring die :focus-visible op elk onderdeel zet, hier vast aan zodat hij in

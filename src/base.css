@@ -564,72 +564,6 @@ footer p {
    vingerafdruk van de code. De kop houdt zo alleen de titel, de omschrijving
    en de hulpknop. Rechtsonder staat het aan de kant waar de tekst ophoudt,
    dus je kijkt er tijdens het lezen niet tegenaan. */
-/* Het knopje linksonder, tegenover het tandwiel rechts. Het noemt de eerste
-   toets van de app en hoeveel er nog meer zijn; klikken opent dezelfde lijst
-   als `?`. De breedte houdt rechts ruimte vrij, zodat hij op een smal scherm
-   niet onder het tandwiel schuift. */
-button.shortcuts-chip {
-  position: fixed;
-  z-index: 30;
-  left: 1rem;
-  bottom: 1rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  max-width: calc(100% - 6rem);
-  padding: 0.3rem 0.65rem 0.3rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--muted);
-  background: var(--panel);
-  box-shadow: 0 1px 3px rgb(28 25 23 / 14%);
-  font: inherit;
-  font-size: 0.82rem;
-  text-align: left;
-}
-
-button.shortcuts-chip:hover {
-  border-color: var(--secondary);
-  color: var(--ink);
-}
-
-button.shortcuts-chip[aria-expanded='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.shortcuts-chip-icon {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-}
-
-.shortcuts-chip-keys {
-  display: inline-flex;
-  flex: none;
-  gap: 0.15rem;
-}
-
-.shortcuts-chip-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
-}
-
-.shortcuts-chip-more {
-  flex: none;
-  color: var(--secondary);
-}
-
-/* Op een smal scherm blijven de toetsen staan en valt de uitleg weg: die staat
-   ook achter de klik, en zo houdt het knopje ruimte over naast het tandwiel. */
-@media (max-width: 40rem) {
-  .shortcuts-chip-text {
-    display: none;
-  }
-}
-
 button.settings-cog {
   position: fixed;
   z-index: 30;
@@ -752,6 +686,74 @@ dialog.settings-card:focus-visible {
 
 .settings-foot {
   margin: 0.75rem 0 0;
+}
+
+/* Het vraagteken en het tandwiel zitten samen in één pil rechtsonder. Twee
+   losse knoppen in de hoek werd te druk; zo blijft het één bediening. Het
+   tandwiel houdt zijn plek in de hoek en het vraagteken groeit ervoor.
+
+   Deze regels staan bewust na `button.settings-cog`: die selector weegt even
+   zwaar als `.corner-actions > button`, dus de volgorde beslist. Zo kan het
+   tandwiel ook los in de hoek blijven staan, zoals in de winkel. */
+.corner-actions {
+  position: fixed;
+  z-index: 30;
+  right: 1rem;
+  bottom: 1rem;
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: 0 1px 3px rgb(28 25 23 / 14%);
+  /* De vulling van een knop die je aanwijst is een rechthoek; de pil knipt
+     hem rond af. */
+  overflow: hidden;
+}
+
+/* De rand, de vulling en de schaduw zitten op de pil, niet op de knoppen
+   erin. */
+.corner-actions > button {
+  position: static;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+}
+
+.corner-actions > button + button {
+  border-left: 1px solid var(--line);
+}
+
+.corner-actions > button:hover {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* Wat open staat, licht op. Het tandwiel deed dat op zichzelf met een vol
+   accentvlak; in de pil is een lichte vulling genoeg en blijft het rustig. */
+.corner-actions > button[aria-expanded='true'] {
+  color: var(--accent);
+  background: var(--paper);
+}
+
+/* De ring van `:focus-visible` valt buiten de knop en zou door de pil worden
+   afgeknipt. Binnen de knop blijft hij zichtbaar. */
+.corner-actions > button:focus-visible {
+  outline-offset: -3px;
+}
+
+button.shortcuts-toggle {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .help-open {
