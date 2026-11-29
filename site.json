@@ -2,6 +2,7 @@
   "name": "Appstore voor Ambtenaren",
   "url": "https://ava.pilotinformatieautonomie.nl/",
   "github": "jplattel/appstore-voor-ambtenaren",
+  "email": "jsplattel@gmail.com",
   "pages": [
     { "id": "apps", "label": "Apps", "kind": "apps" },
     {

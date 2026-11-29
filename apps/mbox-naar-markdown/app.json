@@ -1,6 +1,6 @@
 {
   "title": "Mbox naar Markdown",
   "description": "Zet een mbox-archief om naar losse Markdown-bestanden, met een voorbeeld en een zip om te downloaden.",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "tags": ["E-mail", "Omzetten"]
 }

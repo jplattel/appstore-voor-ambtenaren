@@ -1,10 +1,15 @@
-import { Status, useModelReady, type Notice } from '@shared/_components'
+import { downloadBlob, FileButton, Status, useModelReady, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { example } from './example'
-import { forget, preload, protect, reveal } from './guard'
+import { forget, preload, protect, restoreTable, reveal, snapshotTable, tableSize } from './guard'
+import { openKey, sealKey } from './keyfile'
 
-const maxLength = 12000
+/* De tekst wordt per modelvenster gescand en de voortgang staat in de melding,
+   dus een lang verslag mag. Honderdduizend tekens is ongeveer twintig
+   pagina's: ruim genoeg voor een dossier. */
+const maxLength = 100_000
+const maxLengthLabel = maxLength.toLocaleString('nl-NL')
 
 export function App() {
   const [mode, setMode] = useState<'hide' | 'restore'>('hide')
@@ -12,6 +17,7 @@ export function App() {
   const [hidden, setHidden] = useState('')
   const [restored, setRestored] = useState('')
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   busyRef.current = busy
@@ -37,14 +43,16 @@ export function App() {
       return
     }
     if (source.length > maxLength) {
-      setNotice({ kind: 'error', text: 'Deze tekst is te lang. Plak maximaal 12.000 tekens per keer.' })
+      setNotice({ kind: 'error', text: `Deze tekst is te lang. Plak maximaal ${maxLengthLabel} tekens per keer.` })
       return
     }
     setBusy(true)
     setRestored('')
     setNotice({ kind: 'info', text: 'Tekst nalopen… De eerste keer duurt het laden van het model even.' })
     try {
-      const result = await protect(source)
+      const result = await protect(source, (done, total) => {
+        if (total > 1) setNotice({ kind: 'info', text: `Tekst nalopen… deel ${done + 1} van ${total}.` })
+      })
       setHidden(result.text)
       const count = result.placeholders.length
       setNotice({
@@ -90,6 +98,39 @@ export function App() {
   function wipe() {
     forget()
     setNotice({ kind: 'info', text: 'De onthouden waarden zijn gewist. Oude placeholders komen niet meer terug.' })
+  }
+
+  async function saveKey() {
+    try {
+      const blob = await sealKey(snapshotTable(), password)
+      downloadBlob(blob, 'verberg-gegevens-sleutel.json')
+      setNotice({
+        kind: 'success',
+        text: 'Sleutel bewaard. Zonder het wachtwoord is het bestand niet te openen; bewaar dat dus apart van het bestand.',
+      })
+    } catch (cause) {
+      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de sleutel niet bewaren.' })
+    }
+  }
+
+  async function loadKey(list: FileList | null) {
+    const file = list?.[0]
+    if (!file) return
+    setBusy(true)
+    try {
+      const snapshot = await openKey(file, password)
+      restoreTable(snapshot)
+      setMode('restore')
+      const count = snapshot.forward.length
+      setNotice({
+        kind: 'success',
+        text: `Sleutel geopend: ${count} ${count === 1 ? 'waarde is' : 'waarden zijn'} weer bekend. Plak de tekst met placeholders om ze terug te zetten.`,
+      })
+    } catch (cause) {
+      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de sleutel niet openen.' })
+    } finally {
+      setBusy(false)
+    }
   }
 
   function choose(next: 'hide' | 'restore') {
@@ -197,6 +238,45 @@ export function App() {
           ) : null}
         </>
       )}
+      <section class="panel">
+        <h2>Bewaar de sleutel</h2>
+        <p class="meta">
+          De koppeling tussen placeholders en echte waarden staat alleen in deze pagina. Wil je hem later of op een
+          ander apparaat terugzetten, bewaar dan een sleutelbestand. Het bestand is versleuteld met een wachtwoord
+          dat je zelf kiest; zonder dat wachtwoord is het niet te openen.
+        </p>
+        <label class="field">
+          Wachtwoord
+          <input
+            type="password"
+            value={password}
+            autocomplete="new-password"
+            onInput={(event) => setPassword(event.currentTarget.value)}
+          />
+        </label>
+        <p class="actions">
+          <button
+            type="button"
+            disabled={busy || password.trim().length < 8 || tableSize() === 0}
+            onClick={() => void saveKey()}
+          >
+            Bewaar sleutel
+          </button>
+          <FileButton
+            secondary
+            accept=".json,application/json"
+            disabled={busy}
+            onFiles={(files) => void loadKey(files)}
+          >
+            Open sleutel
+          </FileButton>
+        </p>
+        <p class="meta">
+          {tableSize() === 0
+            ? 'Er is nog niets om te bewaren. Verberg eerst een tekst met namen of nummers.'
+            : `Deze pagina kent nu ${tableSize()} ${tableSize() === 1 ? 'waarde' : 'waarden'}.`}
+        </p>
+      </section>
       <Status notice={notice} />
     </div>
   )

@@ -1,6 +1,6 @@
 {
   "title": "Nummers controleren",
   "description": "Controleer een BSN, IBAN, KvK- of btw-nummer. Alles blijft op dit apparaat.",
-  "version": "1.2.8",
+  "version": "1.2.9",
   "tags": ["Controleren"]
 }

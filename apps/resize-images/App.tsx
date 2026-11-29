@@ -3,6 +3,8 @@ import {
   DropZone,
   previewDownload,
   Status,
+  useBatchCancel,
+  usePasteFiles,
   type BatchFailure,
   type BatchResult,
   type Notice,
@@ -30,6 +32,8 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   busyRef.current = busy
+  const cancel = useBatchCancel()
+  usePasteFiles((incoming) => void loadFile(asFileList(...incoming)))
 
   useEffect(
     () =>
@@ -158,6 +162,7 @@ export function App() {
      aan volgt de hoogte de verhouding van elke foto apart; zonder de
      verhouding krijgt elke foto dezelfde breedte en hoogte. */
   async function saveAll() {
+    cancel.begin()
     setBusy(true)
     setNotice(null)
     setResults([])
@@ -166,6 +171,7 @@ export function App() {
     const nextFailures: BatchFailure[] = []
     try {
       for (const item of files) {
+        if (cancel.shouldStop()) break
         const detected = detectImage(item)
         try {
           if (!detected) throw new Error('Geen PNG, JPEG, WebP of GIF.')
@@ -190,15 +196,21 @@ export function App() {
         }
       }
       if (nextResults.length === 0) {
-        setNotice({ kind: 'error', text: 'Geen afbeelding opgeslagen.' })
+        setNotice({
+          kind: cancel.shouldStop() ? 'warning' : 'error',
+          text: cancel.shouldStop() ? 'Gestopt. Geen afbeelding opgeslagen.' : 'Geen afbeelding opgeslagen.',
+        })
         return
       }
+      const stopped = cancel.shouldStop()
       setNotice({
-        kind: nextFailures.length > 0 ? 'warning' : 'success',
+        kind: nextFailures.length > 0 ? 'warning' : stopped ? 'info' : 'success',
         text: `${nextResults.length} van ${files.length} afbeeldingen opgeslagen.${
-          nextFailures.length > 0
-            ? ` Niet gelukt: ${nextFailures.map((item) => item.name).join(', ')}.`
-            : ' Bewaar ze los of als één zip.'
+          stopped
+            ? ' Gestopt; de rest is niet verwerkt.'
+            : nextFailures.length > 0
+              ? ` Niet gelukt: ${nextFailures.map((item) => item.name).join(', ')}.`
+              : ' Bewaar ze los of als één zip.'
         }`,
       })
     } finally {
@@ -298,6 +310,8 @@ export function App() {
             failures={failures}
             busy={busy}
             zipName={zipName}
+            onStop={cancel.stop}
+            stopping={cancel.stopping}
             sendLabel="Bewerken"
             onSend={(result) => void editResult(result)}
           />

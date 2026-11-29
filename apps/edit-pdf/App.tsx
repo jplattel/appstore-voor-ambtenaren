@@ -5,7 +5,9 @@ import {
   Sidebar,
   SidebarSection,
   Status,
+  usePasteFiles,
   useUndoKeys,
+  useUnsavedGuard,
   type Notice,
 } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
@@ -54,6 +56,11 @@ export function App() {
   const redoRef = useRef<Uint8Array[]>([])
   const [, setHistoryTick] = useState(0)
   useUndoKeys(undo, redo)
+  useUnsavedGuard(doc !== null && undoRef.current.length > 0)
+  // Een PDF uit het klembord komt net zo binnen als een gesleepte PDF.
+  usePasteFiles((files) => {
+    if (files.length > 0) void loadFile(asFileList(...files))
+  })
 
   useEffect(() => {
     const stops = [
@@ -415,6 +422,7 @@ export function App() {
       const bytes = await savePdf(doc)
       const name = fileName.toLowerCase().endsWith('.pdf') ? fileName : `${fileName}.pdf`
       downloadBlob(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }), name)
+      clearHistory()
       setNotice({ kind: 'success', text: `${name} opgeslagen.` })
     } catch (cause) {
       setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de PDF niet opslaan.' })

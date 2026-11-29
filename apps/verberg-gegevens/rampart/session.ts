@@ -99,4 +99,45 @@ export class SessionEntityTable {
   knows(token: string): boolean {
     return this.reverse.has(token);
   }
+
+  /** How many distinct values the table remembers. */
+  get size(): number {
+    return this.forward.size;
+  }
+
+  /** The whole map, in a shape that survives JSON. Used for a key file. */
+  snapshot(): TableSnapshot {
+    return {
+      forward: [...this.forward.entries()],
+      reverse: [...this.reverse.entries()],
+      counters: [...this.counters.entries()],
+    };
+  }
+
+  /**
+   * Put a saved map back. Every entry is checked, so a damaged or hand-edited
+   * file cannot put a non-string in the table. The old map is replaced whole:
+   * a half-restored table would mint duplicate placeholders.
+   */
+  restore(snapshot: TableSnapshot): void {
+    this.forward.clear();
+    this.reverse.clear();
+    this.counters.clear();
+    for (const [key, value] of snapshot.forward) {
+      if (typeof key === 'string' && typeof value === 'string') this.forward.set(key, value);
+    }
+    for (const [token, value] of snapshot.reverse) {
+      if (typeof token === 'string' && typeof value === 'string') this.reverse.set(token, value);
+    }
+    for (const [name, count] of snapshot.counters) {
+      if (typeof name === 'string' && typeof count === 'number') this.counters.set(name, count);
+    }
+  }
+}
+
+/** Everything a key file needs to rebuild the table on another visit. */
+export interface TableSnapshot {
+  readonly forward: ReadonlyArray<readonly [string, string]>;
+  readonly reverse: ReadonlyArray<readonly [string, string]>;
+  readonly counters: ReadonlyArray<readonly [string, number]>;
 }

@@ -45,10 +45,11 @@ type SitePage = {
 
 const pages: SitePage[] = site.pages
 const tabs = pages.map((page) => ({ id: page.id, label: page.label }))
-/* De pagina met `kind: 'idea'` is het formulier waar een gemiste app naartoe
-   kan. Zonder repository is dat formulier een lege belofte, dus dan wijst de
-   lege zoekopdracht er niet heen. */
-const ideaPage = site.github ? pages.find((page) => page.kind === 'idea') : undefined
+/* De pagina met `kind: 'idea'` is het formulier waar een gemiste app of een
+   melding naartoe kan. Zonder repository en zonder e-mailadres is dat
+   formulier een lege belofte, dus dan wijst de lege zoekopdracht er niet
+   heen. */
+const ideaPage = site.github || site.email ? pages.find((page) => page.kind === 'idea') : undefined
 type StoreView = 'cards' | 'list'
 
 const viewKey = 'store-view'
@@ -332,9 +333,9 @@ export function App() {
                   </p>
                   {ideaPage ? (
                     <p>
-                      Mis je een app die hier zou moeten staan?{' '}
+                      Mis je een app die hier zou moeten staan, of ging er iets mis?{' '}
                       <button type="button" class="link-button" onClick={suggestIdea}>
-                        Stel een idee voor
+                        Stuur een idee of melding
                       </button>
                       .
                     </p>
@@ -435,7 +436,7 @@ export function App() {
               hidden={tab !== page.id}
             >
               {page.kind === 'idea' ? (
-                <IdeaForm repo={site.github} seed={ideaSeed} />
+                <IdeaForm repo={site.github} email={site.email} seed={ideaSeed} />
               ) : page.kind === 'graph' ? (
                 <section class={`panel ${page.id}`}>
                   <h2>{page.heading}</h2>

@@ -1,6 +1,6 @@
-import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, Status, useBatchCancel, usePasteFiles, type Notice } from '@shared/_components'
 import { openInApp } from '@shared/handoff'
-import { setExampleFiller } from '@shared/exampleFill'
+import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import JSZip from 'jszip'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { kindOf, pullImages, resultNote } from './extract'
@@ -25,8 +25,11 @@ export function App() {
   const [groups, setGroups] = useState<Group[]>([])
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState('')
   const busyRef = useRef(false)
   busyRef.current = busy
+  const cancel = useBatchCancel()
+  usePasteFiles((files) => void openFiles(asFileList(...files)))
 
   useEffect(() => {
     const load = (kind: SampleKind) => {
@@ -83,12 +86,15 @@ export function App() {
   async function openFiles(list: FileList | null) {
     const files = [...(list ?? [])]
     if (files.length === 0) return
+    cancel.begin()
     setBusy(true)
     setNotice(null)
     const next: Group[] = []
     const rejected: string[] = []
     try {
-      for (const file of files) {
+      for (const [index, file] of files.entries()) {
+        if (cancel.shouldStop()) break
+        setProgress(`Bestand ${index + 1} van ${files.length}…`)
         const kind = kindOf(file)
         if (kind === 'old') {
           rejected.push(`${file.name} is een oud formaat. Gebruik een .docx, .pptx of .pdf.`)
@@ -119,6 +125,7 @@ export function App() {
         setNotice({ kind: 'warning', text: rejected.join(' ') })
       }
     } finally {
+      setProgress('')
       setBusy(false)
     }
   }
@@ -154,6 +161,14 @@ export function App() {
         multiple
         onFiles={(files) => void openFiles(files)}
       />
+      {progress ? (
+        <p class="actions">
+          <span class="meta">{progress}</span>
+          <button type="button" class="secondary" disabled={cancel.stopping} onClick={cancel.stop}>
+            {cancel.stopping ? 'Stoppen…' : 'Stop'}
+          </button>
+        </p>
+      ) : null}
       {groups.map((group, index) => (
         <section class="panel" key={`${group.source}-${index}`}>
           <p>

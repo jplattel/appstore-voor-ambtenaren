@@ -115,6 +115,40 @@ export function StyleGuide() {
           </section>
 
           <section class="specimen">
+            <h2>Sleepvlak</h2>
+            <p class="meta">
+              Een vlak waar je een bestand op kunt laten vallen. Zodra de wijzer erboven hangt, licht het op met{' '}
+              <code>is-over</code>; zo zie je dat de sleep aankomt voordat je hem loslaat. De hint voor een schermlezer
+              staat in <code>sr-only</code>.
+            </p>
+            <section class="panel dropzone">
+              <p>Zet hier een bestand neer, of kies een bestand.</p>
+            </section>
+            <section class="panel dropzone is-over">
+              <p>Laat los om het hier neer te zetten.</p>
+            </section>
+            <p class="sr-only">Deze regel is alleen voor de schermlezer.</p>
+          </section>
+
+          <section class="specimen">
+            <h2>Vastgelopen</h2>
+            <p class="meta">
+              Deze kaart vangt een fout tijdens het tekenen op, zodat de pagina niet leeg achterblijft. De titel en de
+              voettekst blijven staan.
+            </p>
+            <section class="panel app-crash">
+              <h2>De app liep vast</h2>
+              <p>Er ging iets mis bij het verwerken van dit bestand. Kies een ander bestand of herlaad de pagina.</p>
+              <p class="actions">
+                <button type="button">Probeer opnieuw</button>
+                <button type="button" class="secondary">
+                  Herlaad de pagina
+                </button>
+              </p>
+            </section>
+          </section>
+
+          <section class="specimen">
             <h2>Zijbalk</h2>
             <p class="meta">
               Een kolom met gegroepeerde bediening naast het werkvlak. Op brede schermen blijft hij in beeld en scrolt

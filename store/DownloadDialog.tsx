@@ -138,9 +138,7 @@ export function DownloadDialog({
           {chosen.size} van {apps.length} aangevinkt
         </p>
       )}
-      <div aria-live="polite">
-        <Status notice={notice} />
-      </div>
+      <Status notice={notice} />
       <p class="actions">
         {useCompleteZip ? (
           <a class="button" href="./store.zip" download="appstore-voor-ambtenaren.zip" onClick={onClose}>

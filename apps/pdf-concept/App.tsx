@@ -1,5 +1,5 @@
-import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, type Notice } from '@shared/_components'
-import { setExampleFiller } from '@shared/exampleFill'
+import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, usePasteFiles, type Notice } from '@shared/_components'
+import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { acceptHandoff, openInApp } from '@shared/handoff'
 import { samplePdf } from '@shared/samplePdf'
 import type { ComponentChildren } from 'preact'
@@ -122,6 +122,10 @@ export function App() {
     const extra = pdfs.length > 1 ? 'Alleen de eerste PDF is geopend.' : undefined
     void openFile(pdfs[0], extra)
   }
+
+  usePasteFiles((files) => {
+    if (files.length > 0) openList(asFileList(...files))
+  })
 
   async function save() {
     if (!bytes || watermarkLabel(text) === '') return

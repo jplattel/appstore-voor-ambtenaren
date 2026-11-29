@@ -19,7 +19,18 @@ export function readSite(root) {
     throw new Error('site.json url must start with http:// or https://')
   }
   readPages(parsed.pages)
-  return { name: parsed.name, url: parsed.url, github: githubRepo(parsed.github) }
+  return { name: parsed.name, url: parsed.url, github: githubRepo(parsed.github), email: readEmail(parsed.email) }
+}
+
+/* Het ideeformulier kan een bericht ook per e-mail laten versturen. Dat adres
+   staat naast `github` in hetzelfde bestand; een typefout zou pas blijken als
+   iemand op de knop klikt, dus de build weigert hem meteen. */
+function readEmail(value) {
+  if (value === undefined || value === '') return ''
+  if (typeof value !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
+    throw new Error('site.json email must be an e-mail address or an empty string')
+  }
+  return value.trim()
 }
 
 /* De tabbladen en hun tekst staan in `pages`. Een typefout daarin zou anders

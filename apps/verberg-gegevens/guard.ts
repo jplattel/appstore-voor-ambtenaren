@@ -4,7 +4,7 @@ import { detectNer } from './rampart/classifier'
 import { detectHeuristics } from './rampart/heuristics'
 import { premask, projectMaskedSpan } from './rampart/premask'
 import { applyPolicy } from './rampart/policy'
-import { PLACEHOLDER_PATTERN, SessionEntityTable, type PlaceholderAliases } from './rampart/session'
+import { PLACEHOLDER_PATTERN, SessionEntityTable, type PlaceholderAliases, type TableSnapshot } from './rampart/session'
 import { KEEP_LABELS, type Span } from './rampart/types'
 
 const aliases: PlaceholderAliases = {
@@ -34,8 +34,23 @@ export function forget() {
   table = new SessionEntityTable(aliases)
 }
 
-export async function protect(text: string) {
-  return table.scrub(text, await detect(text))
+export async function protect(text: string, onProgress?: ScanProgress) {
+  return table.scrub(text, await detect(text, onProgress))
+}
+
+/** Het aantal waarden dat deze pagina nog kent; nul betekent niets te bewaren. */
+export function tableSize() {
+  return table.size
+}
+
+/** De onthouden waarden, om ze in een sleutelbestand te bewaren. */
+export function snapshotTable(): TableSnapshot {
+  return table.snapshot()
+}
+
+/** Zet een eerder bewaard sleutelbestand terug in deze pagina. */
+export function restoreTable(snapshot: TableSnapshot) {
+  table.restore(snapshot)
 }
 
 /** Hoeveel van de tekst het model al heeft nagelopen, in delen van een langer document. */

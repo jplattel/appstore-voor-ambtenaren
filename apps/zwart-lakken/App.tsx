@@ -1,4 +1,4 @@
-import { downloadBlob, FileButton, Status, useModelReady, type Notice } from '@shared/_components'
+import { downloadBlob, FileButton, Status, useModelReady, usePasteFiles, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
 import { acceptHandoff } from '@shared/handoff'
 import { Fragment } from 'preact'
@@ -13,7 +13,12 @@ import { redactPdf } from './pdf'
 import { readSource, type LoadedFile } from './read'
 import './lak.css'
 
-const maxLength = 12000
+/* De tekst wordt in stukken van het modelformaat gescand, dus een lang verslag
+   kan best. Honderdduizend tekens is ongeveer twintig pagina's: ruim genoeg
+   voor een dossier, en met de voortgang per deel blijft het zichtbaar dat de
+   app werkt. */
+const maxLength = 100_000
+const maxLengthLabel = maxLength.toLocaleString('nl-NL')
 const example = 'Mail jan.jansen@example.com, BSN 123456782.'
 const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const accept = '.pdf,.docx,.docm,.txt,.md,application/pdf,text/plain'
@@ -43,6 +48,12 @@ export function App() {
   busyRef.current = busy
   fileRef.current = file
   const modelReady = useModelReady(preload)
+  // Een PDF of Word-bestand uit het klembord komt net zo binnen als een
+  // gesleept bestand. Tekst plakken blijft gewoon in het tekstvak.
+  usePasteFiles((files) => {
+    const [first] = files
+    if (first) void loadRef.current(first)
+  })
 
   useEffect(() => {
     const stops = [
@@ -178,7 +189,7 @@ export function App() {
       return
     }
     if (!file && source.length > maxLength) {
-      setNotice({ kind: 'error', text: 'Deze tekst is te lang. Plak maximaal 12.000 tekens per keer.' })
+      setNotice({ kind: 'error', text: `Deze tekst is te lang. Plak maximaal ${maxLengthLabel} tekens per keer.` })
       return
     }
     const raw = source
@@ -219,7 +230,7 @@ export function App() {
       return
     }
     if (!file && source.length > maxLength) {
-      setNotice({ kind: 'error', text: 'Deze tekst is te lang. Plak maximaal 12.000 tekens per keer.' })
+      setNotice({ kind: 'error', text: `Deze tekst is te lang. Plak maximaal ${maxLengthLabel} tekens per keer.` })
       return
     }
     const next = cover([...manual, { start, end }])

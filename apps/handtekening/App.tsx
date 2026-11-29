@@ -1,4 +1,14 @@
-import { downloadBlob, DropZone, FileButton, Sidebar, SidebarSection, Status, type Notice } from '@shared/_components'
+import {
+  downloadBlob,
+  DropZone,
+  FileButton,
+  Sidebar,
+  SidebarSection,
+  Status,
+  usePasteFiles,
+  useUnsavedGuard,
+  type Notice,
+} from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
 import { openInApp } from '@shared/handoff'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -23,6 +33,7 @@ export function App() {
   const [result, setResult] = useState<Result | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [dirty, setDirty] = useState(false)
   const urlRef = useRef<string | null>(null)
   // Elke wijziging vraagt een nieuw beeld aan. Een ouder beeld dat later
   // binnenkomt mag het nieuwere niet overschrijven.
@@ -30,6 +41,18 @@ export function App() {
   const busyRef = useRef(false)
   const openRef = useRef<(file: File) => Promise<void>>(async () => {})
   busyRef.current = busy
+  useUnsavedGuard(dirty)
+  // Een schermafbeelding van een handtekening plak je net zo makkelijk als dat
+  // je hem sleept.
+  usePasteFiles((incoming) => {
+    const first = incoming[0]
+    if (first) void openFile(first)
+  })
+
+  // Elke nieuwe foto of andere instelling is werk dat verloren kan gaan.
+  useEffect(() => {
+    if (photo) setDirty(true)
+  }, [photo, level, color])
 
   useEffect(() => {
     return setExampleFiller('default', () => {
@@ -99,6 +122,7 @@ export function App() {
     if (!result) return
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': result.blob })])
+      setDirty(false)
       setNotice({ kind: 'success', text: 'De handtekening staat op het klembord. Plak hem in je document.' })
     } catch {
       setNotice({ kind: 'warning', text: 'Kopiëren lukt hier niet. Sla de PNG op en voeg hem in je document.' })
@@ -108,6 +132,7 @@ export function App() {
   function save() {
     if (!result) return
     downloadBlob(result.blob, 'handtekening.png')
+    setDirty(false)
     setNotice({ kind: 'success', text: 'handtekening.png opgeslagen.' })
   }
 

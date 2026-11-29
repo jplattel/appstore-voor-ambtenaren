@@ -3,6 +3,8 @@ import {
   DropZone,
   previewDownload,
   Status,
+  useBatchCancel,
+  usePasteFiles,
   type BatchFailure,
   type BatchResult,
   type Notice,
@@ -36,6 +38,10 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   busyRef.current = busy
+  const cancel = useBatchCancel()
+  // Een schermafbeelding of bestand uit het klembord komt net zo binnen als
+  // een gesleept bestand.
+  usePasteFiles((incoming) => loadFile(asFileList(...incoming)))
 
   useEffect(() => {
     const paint = (context: CanvasRenderingContext2D) => {
@@ -130,6 +136,7 @@ export function App() {
 
   async function download() {
     if (files.length === 0 || !selected) return
+    cancel.begin()
     setBusy(true)
     setNotice(null)
     setResults([])
@@ -138,6 +145,7 @@ export function App() {
     const nextFailures: BatchFailure[] = []
     try {
       for (const item of files) {
+        if (cancel.shouldStop()) break
         try {
           const blob = await convertImage(item, selected.mime)
           nextResults.push({ name: outputName(item.name, selected.extension), blob })
@@ -156,15 +164,21 @@ export function App() {
         return
       }
       if (nextResults.length === 0) {
-        setNotice({ kind: 'error', text: 'Geen afbeelding omgezet.' })
+        setNotice({
+          kind: cancel.shouldStop() ? 'warning' : 'error',
+          text: cancel.shouldStop() ? 'Gestopt. Geen afbeelding omgezet.' : 'Geen afbeelding omgezet.',
+        })
         return
       }
+      const stopped = cancel.shouldStop()
       setNotice({
-        kind: nextFailures.length > 0 ? 'warning' : 'success',
+        kind: nextFailures.length > 0 ? 'warning' : stopped ? 'info' : 'success',
         text: `${nextResults.length} van ${files.length} afbeeldingen omgezet.${
-          nextFailures.length > 0
-            ? ` Niet gelukt: ${nextFailures.map((item) => item.name).join(', ')}.`
-            : ' Bewaar ze los of als één zip.'
+          stopped
+            ? ' Gestopt; de rest is niet verwerkt.'
+            : nextFailures.length > 0
+              ? ` Niet gelukt: ${nextFailures.map((item) => item.name).join(', ')}.`
+              : ' Bewaar ze los of als één zip.'
         }`,
       })
     } finally {
@@ -250,6 +264,8 @@ export function App() {
             failures={failures}
             busy={busy}
             zipName={zipName}
+            onStop={cancel.stop}
+            stopping={cancel.stopping}
             sendLabel="Bewerken"
             onSend={(result) => void editResult(result)}
           />
