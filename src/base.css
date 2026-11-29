@@ -564,6 +564,72 @@ footer p {
    vingerafdruk van de code. De kop houdt zo alleen de titel, de omschrijving
    en de hulpknop. Rechtsonder staat het aan de kant waar de tekst ophoudt,
    dus je kijkt er tijdens het lezen niet tegenaan. */
+/* Het knopje linksonder, tegenover het tandwiel rechts. Het noemt de eerste
+   toets van de app en hoeveel er nog meer zijn; klikken opent dezelfde lijst
+   als `?`. De breedte houdt rechts ruimte vrij, zodat hij op een smal scherm
+   niet onder het tandwiel schuift. */
+button.shortcuts-chip {
+  position: fixed;
+  z-index: 30;
+  left: 1rem;
+  bottom: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: calc(100% - 6rem);
+  padding: 0.3rem 0.65rem 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--panel);
+  box-shadow: 0 1px 3px rgb(28 25 23 / 14%);
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: left;
+}
+
+button.shortcuts-chip:hover {
+  border-color: var(--secondary);
+  color: var(--ink);
+}
+
+button.shortcuts-chip[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.shortcuts-chip-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+.shortcuts-chip-keys {
+  display: inline-flex;
+  flex: none;
+  gap: 0.15rem;
+}
+
+.shortcuts-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.shortcuts-chip-more {
+  flex: none;
+  color: var(--secondary);
+}
+
+/* Op een smal scherm blijven de toetsen staan en valt de uitleg weg: die staat
+   ook achter de klik, en zo houdt het knopje ruimte over naast het tandwiel. */
+@media (max-width: 40rem) {
+  .shortcuts-chip-text {
+    display: none;
+  }
+}
+
 button.settings-cog {
   position: fixed;
   z-index: 30;

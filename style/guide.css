@@ -54,6 +54,12 @@
   margin-bottom: 0.75rem;
 }
 
+/* Het toetsenknopje hoort linksonder in het scherm; in de galerij staat het in
+   de rij, zodat het niet over de rest van de pagina hangt. */
+.chip-demo button.shortcuts-chip {
+  position: static;
+}
+
 /* De ring die :focus-visible op elk onderdeel zet, hier vast aan zodat hij in
    de galerij te zien is zonder met Tab te werken. */
 .focus-demo {

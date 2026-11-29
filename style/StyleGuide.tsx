@@ -4,7 +4,7 @@ import { AppSettings, SettingsInfo } from '@shared/AppSettings'
 import { BrandHeader } from '@shared/BrandHeader'
 import { setExampleFiller } from '@shared/exampleFill'
 import { Help } from '@shared/Help'
-import { ShortcutList } from '@shared/Shortcuts'
+import { ShortcutList, ShortcutsChip } from '@shared/Shortcuts'
 import { StoreFooter } from '@shared/StoreFooter'
 import { ThemeSwitch } from '@shared/ThemeSwitch'
 import { useEffect } from 'preact/hooks'
@@ -92,6 +92,19 @@ export function StyleGuide() {
                   { keys: ['?'], text: 'Dit overzicht' },
                   { keys: ['Esc'], text: 'Sluit een venster of paneel' },
                 ]}
+              />
+            </div>
+            <p class="meta">
+              Een app met eigen toetsen zet linksonder een knopje, tegenover het tandwiel. Hier staat het los, zonder
+              vaste plek in de hoek. Klikken opent dezelfde lijst.
+            </p>
+            <div class="chip-demo">
+              <ShortcutsChip
+                rows={[
+                  { keys: ['Ctrl', 'Z'], text: 'Een stap terug' },
+                  { keys: ['Ctrl', 'Shift', 'Z'], text: 'Een stap vooruit' },
+                ]}
+                onOpen={() => undefined}
               />
             </div>
           </section>
