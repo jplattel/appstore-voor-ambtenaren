@@ -3,6 +3,7 @@ export { BatchOutputs, useBatchCancel, type BatchFailure, type BatchResult } fro
 export { ErrorBoundary } from './ErrorBoundary'
 export { ExampleButton } from './ExampleButton'
 export { DropZone, FileButton } from './file'
+export { useHandoff } from './handoff'
 export { useUndoKeys } from './history'
 export { useModelReady } from './model'
 export { Status, type Notice } from './notice'

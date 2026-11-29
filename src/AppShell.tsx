@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact'
 import type { AppMeta } from './appMeta'
 import { AppSettings } from './AppSettings'
 import { BrandHeader } from './BrandHeader'
+import { HandoffCard } from './HandoffCard'
 import { Help } from './Help'
 import { Shortcuts, type Shortcut } from './Shortcuts'
 import { StoreFooter } from './StoreFooter'
@@ -32,6 +33,7 @@ export function AppShell({
             ) : null}
           </header>
           <div class="page-body">{children}</div>
+          <HandoffCard />
         </main>
         <StoreFooter />
         <AppSettings meta={meta} />

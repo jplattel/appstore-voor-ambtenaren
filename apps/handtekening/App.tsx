@@ -5,12 +5,12 @@ import {
   Sidebar,
   SidebarSection,
   Status,
+  useHandoff,
   usePasteFiles,
   useUnsavedGuard,
   type Notice,
 } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
-import { openInApp } from '@shared/handoff'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { extract, pngOf, readPhoto, type InkColor } from './ink'
 import './ink.css'
@@ -136,35 +136,16 @@ export function App() {
     setNotice({ kind: 'success', text: 'handtekening.png opgeslagen.' })
   }
 
-  /* De handtekening aan Afbeelding bewerken geven om hem bij te snijden of
-     bij te werken, zonder eerst op te slaan. */
-  async function edit() {
-    if (!result) return
-    setBusy(true)
-    try {
-      const outcome = await openInApp('edit-image', [
-        new File([result.blob], 'handtekening.png', { type: 'image/png' }),
-      ])
-      if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: 'handtekening.png is naar Afbeelding bewerken gestuurd.' })
-      } else if (outcome === 'same-tab') {
-        // De andere app staat nu in deze tab; een melding is niet meer te zien.
-        return
-      } else {
-        setNotice({
-          kind: 'warning',
-          text: 'Kon de handtekening niet doorgeven. Open Afbeelding bewerken zelf en kies de PNG daar.',
-        })
-      }
-    } catch (cause) {
-      setNotice({
-        kind: 'error',
-        text: cause instanceof Error ? cause.message : 'Kon de handtekening niet doorgeven.',
-      })
-    } finally {
-      setBusy(false)
-    }
-  }
+  /* De kaart onderaan geeft de handtekening aan Afbeelding bewerken, om hem bij
+     te snijden of bij te werken. */
+  useHandoff({
+    ready: result !== null && result.coverage >= 0.0008 && !busy,
+    hint: 'Zet eerst de drempel zo dat er inkt overblijft.',
+    send: () =>
+      result && result.coverage >= 0.0008
+        ? [new File([result.blob], 'handtekening.png', { type: 'image/png' })]
+        : null,
+  })
 
   if (!photo) {
     return (
@@ -264,14 +245,6 @@ export function App() {
                 ? 'Er is bijna niets donker genoeg voor inkt. Zet de drempel lager.'
                 : 'handtekening.png heeft een doorzichtige achtergrond.'}
             </p>
-          </SidebarSection>
-          <SidebarSection title="Doorgeven">
-            <p class="actions">
-              <button type="button" class="secondary" disabled={!result || empty || busy} onClick={() => void edit()}>
-                Bewerken
-              </button>
-            </p>
-            <p class="meta">Opent Afbeelding bewerken met deze PNG, om hem bij te snijden of bij te werken.</p>
           </SidebarSection>
         </Sidebar>
       </div>

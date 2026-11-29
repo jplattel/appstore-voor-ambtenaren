@@ -35,7 +35,7 @@ export function CsvHelp() {
             minstens één rij en één kolom staan die knoppen uit.
           </li>
           <li>
-            Met Doorgeven gaat het resultaat meteen naar een andere app. Naar PDF bewerken legt de PDF als pagina's in
+            Onderaan bij Doorgeven gaat het resultaat meteen naar een andere app. Naar PDF bewerken legt de PDF als pagina's in
             PDF bewerken, om hem bij een brief te leggen of te splitsen. Taalniveau checken opent Tekstniveau checken
             met de tekst erin, om te zien hoe makkelijk die leest. Zwart lakken opent Zwart lakken met dezelfde tekst,
             om telefoonnummers, namen of andere persoonsgegevens eruit te halen voordat je de selectie deelt.

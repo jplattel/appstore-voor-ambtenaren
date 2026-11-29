@@ -1,6 +1,5 @@
-import { downloadUrl, Status, type Notice } from '@shared/_components'
+import { downloadUrl, Status, useHandoff, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
-import { openInApp } from '@shared/handoff'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import QRCode from 'qrcode'
 import './qr.css'
@@ -89,30 +88,15 @@ export function App() {
     setNotice({ kind: 'success', text: `${filename} opgeslagen.` })
   }
 
-  /* De code meteen aan een andere app geven, zonder eerst op te slaan: als
-     pagina in PDF bewerken om hem af te drukken, of als beeld in Afbeelding
-     bewerken om er iets bij te zetten. */
-  async function handOff(slug: string, app: string) {
-    if (!imageUrl || busy) return
-    setBusy(true)
-    setNotice(null)
-    try {
-      const outcome = await openInApp(slug, [new File([dataUrlBlob(imageUrl)], filename, { type: 'image/png' })])
-      if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: `De QR-code is naar ${app} gestuurd als ${filename}.` })
-      } else if (outcome === 'same-tab') {
-        // De andere app staat nu in deze tab; een melding is niet meer te zien.
-        return
-      } else {
-        setNotice({
-          kind: 'warning',
-          text: `Kon de code niet doorgeven. Open ${app} zelf en kies de PNG daar.`,
-        })
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
+  /* De kaart onderaan geeft de code als PNG door: als pagina in PDF bewerken
+     om hem af te drukken, of als beeld in Afbeelding bewerken om er iets bij
+     te zetten. */
+  useHandoff({
+    ready: imageUrl !== null && !busy,
+    hint: 'Maak eerst een QR-code.',
+    send: () =>
+      imageUrl ? [new File([dataUrlBlob(imageUrl)], filename, { type: 'image/png' })] : null,
+  })
 
   return (
     <div class="stack">
@@ -186,30 +170,7 @@ export function App() {
           <button type="button" class="secondary" disabled={!imageUrl || busy} onClick={download}>
             Download de PNG
           </button>
-          <button
-            type="button"
-            class="secondary"
-            disabled={!imageUrl || busy}
-            onClick={() => void handOff('edit-pdf', 'PDF bewerken')}
-          >
-            Naar PDF
-          </button>
-          <button
-            type="button"
-            class="secondary"
-            disabled={!imageUrl || busy}
-            onClick={() => void handOff('edit-image', 'Afbeelding bewerken')}
-          >
-            Naar Afbeelding bewerken
-          </button>
         </p>
-        {imageUrl ? (
-          <p class="meta">
-            Met Naar PDF zet je de code op een A4 in PDF bewerken, om hem af te drukken. Met Naar Afbeelding bewerken
-            open je de PNG in Afbeelding bewerken, om er een pijl, kader of tekst bij te zetten. De afbeelding gaat
-            meteen mee.
-          </p>
-        ) : null}
         {imageUrl ? (
           <img class="preview" src={imageUrl} alt={kind === 'wifi' ? 'QR-code voor het wifi-netwerk' : 'QR-code'} />
         ) : null}

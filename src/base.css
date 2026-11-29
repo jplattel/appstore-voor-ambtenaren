@@ -292,6 +292,54 @@ h4 {
   margin-top: 0;
 }
 
+/* De doorgeefkaart onderaan een app. Elke app met een of meer verbindingen
+   krijgt dezelfde kaart; de knoppen komen uit `src/handoffRoutes.ts`. Zo staan
+   dezelfde verbindingen op dezelfde plek, ook als een app er later een krijgt. */
+.handoff-card {
+  margin-top: 2rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--panel);
+}
+
+.handoff-card-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.handoff-card-head .meta {
+  margin-top: 0.25rem;
+}
+
+.handoff-card-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.handoff-card-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+button.handoff-card-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.handoff-card-arrow {
+  opacity: 0.7;
+}
+
+.handoff-card .status {
+  margin-top: 0.85rem;
+}
+
 .stack {
   display: grid;
   gap: 0.75rem;

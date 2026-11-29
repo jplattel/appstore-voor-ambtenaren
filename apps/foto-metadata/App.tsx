@@ -1,6 +1,5 @@
-import { DropZone, previewDownload, Status, usePasteFiles, type Notice } from '@shared/_components'
+import { DropZone, previewDownload, Status, useHandoff, usePasteFiles, type Notice } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
-import { openInApp } from '@shared/handoff'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './foto.css'
 import { inspectFile, strippedName, type Inspection } from './metadata'
@@ -74,32 +73,18 @@ export function App() {
     })
   }
 
-  /* De foto zonder metadata meteen aan Afbeelding bewerken geven, om nog iets
-     weg te halen of er een pijl bij te zetten. Zo hoeft de schone kopie niet
-     eerst bewaard en weer opgezocht te worden. */
-  async function edit() {
-    if (!report || busy) return
-    setBusy(true)
-    setNotice(null)
-    try {
+  /* De kaart onderaan geeft de foto zonder metadata aan Afbeelding bewerken,
+     om nog iets weg te halen of er een pijl bij te zetten. Zat er metadata in,
+     dan gaat de schone kopie mee. */
+  useHandoff({
+    ready: report !== null && !busy,
+    hint: 'Open eerst een foto.',
+    send: () => {
+      if (!report) return null
       const filename = report.removed > 0 ? strippedName(name) : name
-      const file = new File([report.stripped.slice()], filename, { type: report.mime })
-      const outcome = await openInApp('edit-image', [file])
-      if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: `${filename} is naar Afbeelding bewerken gestuurd.` })
-      } else if (outcome === 'same-tab') {
-        // De andere app staat nu in deze tab; een melding is niet meer te zien.
-        return
-      } else {
-        setNotice({
-          kind: 'warning',
-          text: 'Kon de foto niet doorgeven. Open Afbeelding bewerken zelf en kies de foto daar.',
-        })
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
+      return [new File([report.stripped.slice()], filename, { type: report.mime })]
+    },
+  })
 
   const turned = report?.fields.some((field) => field.label === 'Stand' && field.value !== 'Normaal') ?? false
 
@@ -147,13 +132,6 @@ export function App() {
                 Opslaan zonder metadata
               </button>
             ) : null}
-            <button type="button" class={report.removed > 0 ? 'secondary' : undefined} disabled={busy} onClick={() => void edit()}>
-              Bewerken
-            </button>
-          </p>
-          <p class="meta">
-            Met Bewerken gaat de foto rechtstreeks naar Afbeelding bewerken, zonder eerst op te slaan. Zat er
-            metadata in, dan gaat de schone kopie mee.
           </p>
           <p class="meta">De pixels blijven gelijk. Een kleurprofiel blijft staan.</p>
         </section>

@@ -22,7 +22,7 @@ export function ConceptHelp() {
             Bekijk de pagina's in het werkvlak. Met Vorige en Volgende bij Pagina blader je, en je kiest of elke pagina
             een watermerk krijgt of alleen de pagina die je ziet. Het voorbeeld is wat er opgeslagen wordt.
           </li>
-          <li>Sla de PDF op bij Opslaan, of geef hem bij Doorgeven meteen aan Zwart lakken.</li>
+          <li>Sla de PDF op bij Opslaan, of geef hem onderaan bij Doorgeven meteen aan Zwart lakken.</li>
         </ol>
       </section>
       <section class="panel">

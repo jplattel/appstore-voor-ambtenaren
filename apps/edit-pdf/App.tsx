@@ -5,13 +5,14 @@ import {
   Sidebar,
   SidebarSection,
   Status,
+  useHandoff,
   usePasteFiles,
   useUndoKeys,
   useUnsavedGuard,
   type Notice,
 } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
-import { openInApp, acceptHandoff } from '@shared/handoff'
+import { acceptHandoff } from '@shared/handoff'
 import { samplePdf } from '@shared/samplePdf'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './edit.css'
@@ -526,36 +527,27 @@ export function App() {
     setJump('')
   }
 
-  /* Dezelfde PDF doorgeven aan een andere app, zonder eerst op te slaan. De
-     app opent in een nieuw venster en krijgt het bestand meteen mee. */
-  async function handOff(slug: string, app: string) {
-    if (!doc || busyRef.current) return
-    setBusy(true)
-    try {
-      const bytes = await savePdf(doc)
-      const name = fileName.toLowerCase().endsWith('.pdf') ? fileName : `${fileName}.pdf`
-      const outcome = await openInApp(slug, [
-        new File([new Blob([new Uint8Array(bytes)], { type: 'application/pdf' })], name, {
-          type: 'application/pdf',
-        }),
-      ])
-      if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: `${name} is naar ${app} gestuurd.` })
-      } else if (outcome === 'same-tab') {
-        // De andere app staat nu in deze tab; een melding is niet meer te zien.
-        return
-      } else {
-        setNotice({ kind: 'warning', text: `Kon de PDF niet doorgeven. Open ${app} zelf en kies de PDF daar.` })
+  /* De kaart onderaan de pagina geeft de PDF door aan een andere app. De
+     bestanden worden pas gemaakt als je op een knop van die kaart drukt. */
+  useHandoff({
+    ready: doc !== null && pages.length > 0 && !busy,
+    hint: 'Open eerst een PDF of voeg een pagina toe.',
+    send: async () => {
+      if (!doc) return null
+      setBusy(true)
+      try {
+        const bytes = await savePdf(doc)
+        const name = fileName.toLowerCase().endsWith('.pdf') ? fileName : `${fileName}.pdf`
+        return [
+          new File([new Blob([new Uint8Array(bytes)], { type: 'application/pdf' })], name, {
+            type: 'application/pdf',
+          }),
+        ]
+      } finally {
+        setBusy(false)
       }
-    } catch (cause) {
-      setNotice({
-        kind: 'error',
-        text: cause instanceof Error ? cause.message : 'Kon de PDF niet doorgeven.',
-      })
-    } finally {
-      setBusy(false)
-    }
-  }
+    },
+  })
 
   // Splitsen hoort bij één pagina: met een reeks gekozen pagina's is niet
   // duidelijk waar de knip moet vallen.
@@ -789,43 +781,6 @@ export function App() {
                 {splitProblem}
               </p>
             ) : null}
-          </SidebarSection>
-          <SidebarSection title="Doorgeven">
-            <div class="actions">
-              <button
-                type="button"
-                class="secondary"
-                disabled={busy || !doc || pages.length === 0}
-                onClick={() => void handOff('pdf-tekenen', 'PDF tekenen')}
-              >
-                Teken op deze PDF
-              </button>
-              <button
-                type="button"
-                class="secondary"
-                disabled={busy || !doc || pages.length === 0}
-                onClick={() => void handOff('pdf-verkleinen', 'PDF verkleinen')}
-              >
-                Open in PDF verkleinen
-              </button>
-              <button
-                type="button"
-                class="secondary"
-                disabled={busy || !doc || pages.length === 0}
-                onClick={() => void handOff('zwart-lakken', 'Zwart lakken')}
-              >
-                Zwart lakken
-              </button>
-              <button
-                type="button"
-                class="secondary"
-                disabled={busy || !doc || pages.length === 0}
-                onClick={() => void handOff('pdf-concept', 'PDF concept')}
-              >
-                Concept stempelen
-              </button>
-            </div>
-            <p class="meta">Opent de app en geeft deze PDF meteen mee.</p>
           </SidebarSection>
         </Sidebar>
       </div>

@@ -7,8 +7,9 @@ export function EditHelp() {
         <p>De afbeelding blijft op dit apparaat. Draaien, afdekken, formaat en kleur worden in de browser uitgerekend.</p>
         <p>
           Alle bediening staat in de zijbalk naast de foto, in groepjes: Geschiedenis, Afdekken, Tekenen, Bijsnijden,
-          Draaien en spiegelen, Formaat, Kleur, Opslaan als en Doorgeven. De foto blijft in beeld terwijl je in de
-          zijbalk schuift. Op een smal scherm, zoals een telefoon, zakt de zijbalk onder de foto.
+          Draaien en spiegelen, Formaat, Kleur en Opslaan als. De foto blijft in beeld terwijl je in de
+          zijbalk schuift. Op een smal scherm, zoals een telefoon, zakt de zijbalk onder de foto. Onderaan de pagina
+          staat de kaart Doorgeven.
         </p>
         <p>
           Met <kbd>Ctrl</kbd>+<kbd>Z</kbd> ga je een stap terug en met <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>{' '}
@@ -34,8 +35,8 @@ export function EditHelp() {
             resultaten.
           </li>
           <li>
-            Met Naar PDF bij Doorgeven zet je de bewerkte afbeelding op een pagina in PDF bewerken, zonder eerst op te
-            slaan.
+            Met Naar PDF onderaan bij Doorgeven zet je de bewerkte afbeelding op een pagina in PDF bewerken, zonder
+            eerst op te slaan.
           </li>
         </ol>
       </section>

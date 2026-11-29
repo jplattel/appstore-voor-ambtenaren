@@ -14,7 +14,7 @@ export function ShrinkHelp() {
           <li>Kies Verkleinen. Je ziet meteen hoe groot het resultaat is.</li>
           <li>
             Past het nog niet? Kies een lagere kwaliteit en probeer opnieuw. Daarna sla je het bestand op, of je geeft
-            het bij Doorgeven meteen door aan PDF naar afbeeldingen.
+            het onderaan bij Doorgeven meteen door aan PDF naar afbeeldingen.
           </li>
         </ol>
       </section>

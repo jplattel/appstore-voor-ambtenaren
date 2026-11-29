@@ -1,6 +1,6 @@
-import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, usePasteFiles, useUnsavedGuard, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, useHandoff, usePasteFiles, useUnsavedGuard, type Notice } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
-import { acceptHandoff, openInApp } from '@shared/handoff'
+import { acceptHandoff } from '@shared/handoff'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { PageViewport } from 'pdfjs-dist'
@@ -352,31 +352,22 @@ export function App() {
     if (first) void openRef.current(first)
   }), [])
 
-  /* De PDF met de tekeningen erop doorgeven aan PDF verkleinen. Zonder
+  /* De kaart onderaan geeft de PDF met de tekeningen erop door. Zonder
      tekeningen gaat het origineel mee, want dan valt er niets te bewaren. */
-  async function handOff() {
-    if (!bytes || busyRef.current) return
-    setBusy(true)
-    try {
-      const out = strokesRef.current.length > 0 ? await burnStrokes(bytes, strokesRef.current) : bytes
-      const name = pdfName(fileName)
-      const outcome = await openInApp('pdf-verkleinen', [
-        new File([new Uint8Array(out)], name, { type: 'application/pdf' }),
-      ])
-      if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: `${name} is naar PDF verkleinen gestuurd.` })
-      } else if (outcome === 'same-tab') {
-        // De andere app staat nu in deze tab; een melding is niet meer te zien.
-        return
-      } else {
-        setNotice({ kind: 'warning', text: 'Kon de PDF niet doorgeven. Open PDF verkleinen zelf en kies de PDF daar.' })
+  useHandoff({
+    ready: bytes !== null && !busy,
+    hint: 'Open eerst een PDF.',
+    send: async () => {
+      if (!bytes) return null
+      setBusy(true)
+      try {
+        const out = strokesRef.current.length > 0 ? await burnStrokes(bytes, strokesRef.current) : bytes
+        return [new File([new Uint8Array(out)], pdfName(fileName), { type: 'application/pdf' })]
+      } finally {
+        setBusy(false)
       }
-    } catch (cause) {
-      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de PDF niet doorgeven.' })
-    } finally {
-      setBusy(false)
-    }
-  }
+    },
+  })
 
   async function save() {
     if (!bytes || strokesRef.current.length === 0) return
@@ -524,16 +515,6 @@ export function App() {
                 </button>
               </p>
               <p class="meta">Wordt opgeslagen als {pdfName(fileName)}.</p>
-            </SidebarSection>
-            <SidebarSection title="Doorgeven">
-              <p class="actions">
-                <button type="button" class="secondary" disabled={busy} onClick={() => void handOff()}>
-                  Open in PDF verkleinen
-                </button>
-              </p>
-              <p class="meta">
-                Opent die app en geeft deze PDF met de tekeningen meteen mee, zodat hij in een e-mail past.
-              </p>
             </SidebarSection>
           </Sidebar>
         </div>

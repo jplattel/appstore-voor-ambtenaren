@@ -1,6 +1,6 @@
-import { downloadBlob, DropZone, FileButton, Sidebar, SidebarSection, Status, usePasteFiles, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, FileButton, Sidebar, SidebarSection, Status, useHandoff, usePasteFiles, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
-import { acceptHandoff, openInApp } from '@shared/handoff'
+import { acceptHandoff } from '@shared/handoff'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './shrink.css'
 import { samplePdf } from './sample'
@@ -117,35 +117,24 @@ export function App() {
     setNotice({ kind: 'success', text: `${name} opgeslagen.` })
   }
 
-  /* Doorgeven aan PDF naar afbeeldingen: het verkleinde bestand als dat er is,
-     anders het origineel. Zo kun je na het verkleinen meteen de pagina's als
-     afbeeldingen gebruiken. */
-  async function handOff() {
-    if (!bytes || busy) return
-    setBusy(true)
-    try {
-      const out = result ?? bytes
-      const name = result ? outputName(fileName) : fileName
-      const outcome = await openInApp('pdf-naar-afbeelding', [
-        new File([new Uint8Array(out)], name, { type: 'application/pdf' }),
-      ])
-      if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: `${name} is naar PDF naar afbeeldingen gestuurd.` })
-      } else if (outcome === 'same-tab') {
-        // De andere app staat nu in deze tab; een melding is niet meer te zien.
-        return
-      } else {
-        setNotice({
-          kind: 'warning',
-          text: 'Kon de PDF niet doorgeven. Open PDF naar afbeeldingen zelf en kies de PDF daar.',
-        })
+  /* De kaart onderaan geeft het verkleinde bestand door, of het origineel als
+     er nog niet verkleind is. Zo kun je meteen de pagina's als afbeeldingen
+     gebruiken. */
+  useHandoff({
+    ready: bytes !== null && !busy,
+    hint: 'Open eerst een PDF.',
+    send: async () => {
+      if (!bytes) return null
+      setBusy(true)
+      try {
+        const out = result ?? bytes
+        const name = result ? outputName(fileName) : fileName
+        return [new File([new Uint8Array(out)], name, { type: 'application/pdf' })]
+      } finally {
+        setBusy(false)
       }
-    } catch (cause) {
-      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de PDF niet doorgeven.' })
-    } finally {
-      setBusy(false)
-    }
-  }
+    },
+  })
 
   if (!bytes) {
     return (
@@ -228,17 +217,6 @@ export function App() {
                 <p class="meta">Wordt opgeslagen als {outputName(fileName)}.</p>
               </SidebarSection>
             ) : null}
-            <SidebarSection title="Doorgeven">
-              <p class="actions">
-                <button type="button" class="secondary" disabled={busy} onClick={() => void handOff()}>
-                  Naar afbeeldingen
-                </button>
-              </p>
-              <p class="meta">
-                Geeft {result ? 'het verkleinde bestand' : 'deze PDF'} mee aan PDF naar afbeeldingen, zonder eerst op te
-                slaan.
-              </p>
-            </SidebarSection>
         </Sidebar>
       </div>
       <Status notice={notice} />

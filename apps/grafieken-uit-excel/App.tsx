@@ -1,5 +1,14 @@
-import { downloadBlob, DropZone, FileButton, Sidebar, SidebarSection, Status, svgToPng, type Notice } from '@shared/_components'
-import { openInApp } from '@shared/handoff'
+import {
+  downloadBlob,
+  DropZone,
+  FileButton,
+  Sidebar,
+  SidebarSection,
+  Status,
+  svgToPng,
+  useHandoff,
+  type Notice,
+} from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
 import JSZip from 'jszip'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -109,32 +118,24 @@ export function App() {
     }
   }
 
-  /* De grafiek als PNG aan Afbeelding bewerken geven, om er een pijl of
-     tekst bij te zetten voordat hij in een verslag gaat. */
-  async function editChart(chart: Chart) {
-    if (busy || chart.problem) return
-    setBusy(true)
-    try {
-      const blob = await svgToPng(svgOf(chart), currentFormat.width, currentFormat.height, scale)
-      const name = `${stem(book?.name ?? 'grafieken')}-${slug(chart.title)}.png`
-      const outcome = await openInApp('edit-image', [new File([blob], name, { type: 'image/png' })])
-      if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: `${name} is naar Afbeelding bewerken gestuurd.` })
-      } else if (outcome === 'same-tab') {
-        // De andere app staat nu in deze tab; een melding is niet meer te zien.
-        return
-      } else {
-        setNotice({
-          kind: 'warning',
-          text: 'Kon de grafiek niet doorgeven. Open Afbeelding bewerken zelf en kies de PNG daar.',
-        })
-      }
-    } catch (cause) {
-      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de grafiek niet doorgeven.' })
-    } finally {
-      setBusy(false)
-    }
-  }
+  /* De kaart onderaan geeft de grafieken als PNG aan Afbeelding bewerken, om er
+     een pijl of tekst bij te zetten voordat ze in een verslag gaan. */
+  const readyCharts = book ? book.charts.filter((chart) => chart.problem === undefined) : []
+  useHandoff({
+    ready: readyCharts.length > 0 && !busy,
+    hint: 'Open eerst een werkmap met een grafiek.',
+    send: () => {
+      const used = new Set<string>()
+      const fileStem = stem(book?.name ?? 'grafieken')
+      return Promise.all(
+        readyCharts.map(async (chart) => {
+          const name = uniqueName(`${fileStem}-${slug(chart.title)}`, 'png', used)
+          const blob = await svgToPng(svgOf(chart), currentFormat.width, currentFormat.height, scale)
+          return new File([blob], name, { type: 'image/png' })
+        }),
+      )
+    },
+  })
 
   async function copyChart(chart: Chart) {
     if (busy || chart.problem) return
@@ -286,9 +287,6 @@ export function App() {
                         </button>
                         <button type="button" class="secondary" disabled={busy} onClick={() => void saveChart(chart, 'svg')}>
                           SVG
-                        </button>
-                        <button type="button" class="secondary" disabled={busy} onClick={() => void editChart(chart)}>
-                          Bewerken
                         </button>
                       </p>
                     )}

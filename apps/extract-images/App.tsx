@@ -1,5 +1,4 @@
-import { downloadBlob, DropZone, Status, useBatchCancel, usePasteFiles, type Notice } from '@shared/_components'
-import { openInApp } from '@shared/handoff'
+import { downloadBlob, DropZone, Status, useBatchCancel, useHandoff, usePasteFiles, type Notice } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import JSZip from 'jszip'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -54,34 +53,23 @@ export function App() {
     })
   }
 
-  /* Een uitgehaalde afbeelding meteen in Afbeelding bewerken openen, zonder
-     eerst op te slaan. Alleen voor de formaten die die app kan lezen. */
-  async function editImage(image: Shown) {
-    if (busy) return
-    setBusy(true)
-    try {
-      const type = image.blob.type || 'image/png'
-      const outcome = await openInApp('edit-image', [new File([image.blob], image.name, { type })])
-      if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: `${image.name} is naar Afbeelding bewerken gestuurd.` })
-      } else if (outcome === 'same-tab') {
-        // De andere app staat nu in deze tab; een melding is niet meer te zien.
-        return
-      } else {
-        setNotice({
-          kind: 'warning',
-          text: 'Kon de afbeelding niet doorgeven. Open Afbeelding bewerken zelf en kies haar daar.',
-        })
-      }
-    } catch (cause) {
-      setNotice({
-        kind: 'error',
-        text: cause instanceof Error ? cause.message : 'Kon de afbeelding niet doorgeven.',
-      })
-    } finally {
-      setBusy(false)
-    }
-  }
+  /* De kaart onderaan geeft de uitgehaalde afbeeldingen aan Afbeelding
+     bewerken, zonder eerst op te slaan. Alleen de formaten die die app leest. */
+  useHandoff({
+    ready: !busy && groups.some((group) => group.images.some((image) => editable(image.blob.type))),
+    hint: 'Open eerst een bestand met afbeeldingen.',
+    send: () => {
+      const files = groups.flatMap((group) =>
+        group.images
+          .filter((image) => editable(image.blob.type))
+          .map(
+            (image) =>
+              new File([image.blob], image.name, { type: image.blob.type || 'image/png' }),
+          ),
+      )
+      return files.length > 0 ? files : null
+    },
+  })
 
   async function openFiles(list: FileList | null) {
     const files = [...(list ?? [])]
@@ -188,11 +176,6 @@ export function App() {
                     <button type="button" class="secondary" disabled={busy} onClick={() => void save([image], image.name)}>
                       Opslaan
                     </button>
-                    {editable(image.blob.type) ? (
-                      <button type="button" class="secondary" disabled={busy} onClick={() => void editImage(image)}>
-                        Bewerken
-                      </button>
-                    ) : null}
                   </p>
                 </li>
               ))}

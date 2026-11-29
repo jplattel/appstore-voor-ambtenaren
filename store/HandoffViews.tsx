@@ -57,7 +57,7 @@ export function HandoffViews({ apps, href }: { apps: StoreApp[]; href: (slug: st
       <div class="handoff">
         <p>
           In deze selectie geeft geen enkele app iets door aan een andere. Haal de apps los op om de verbindingen te
-          zien, of open een app en kijk in de zijbalk bij <em>Doorgeven</em>.
+          zien, of open een app en kijk onderaan bij <em>Doorgeven</em>.
         </p>
       </div>
     )

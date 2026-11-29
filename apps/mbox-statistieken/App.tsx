@@ -4,10 +4,10 @@ import {
   Sidebar,
   SidebarSection,
   Status,
+  useHandoff,
   type Notice,
 } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
-import { openInApp } from '@shared/handoff'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { BarChart, RankList, WordList } from './charts'
 import { bytes, day, duration, number, percent, period } from './format'
@@ -141,41 +141,30 @@ export function App() {
     setNotice({ kind: 'success', text: `${name} opgeslagen.` })
   }
 
-  /* Hetzelfde verslag als de panelen hiernaast, maar als één A4 dat PDF
-     bewerken op een pagina zet. Zo gaan de cijfers mee in een verslag zonder
-     dat je eerst een spreadsheet of een schermafdruk nodig hebt. */
-  async function handOffPdf() {
-    if (!archive || busyRef.current) return
-    busyRef.current = true
-    setBusy(true)
-    setNotice(null)
-    try {
-      const name = `${csvBaseName(archive.fileNames)}-statistieken.png`
-      const blob = await reportPng(stats, {
-        names: archive.fileNames,
-        filterNote: filterActive
-          ? `filter: ${number(stats.count)} van ${number(archive.messages.length)} berichten`
-          : null,
-      })
-      const outcome = await openInApp('edit-pdf', [new File([blob], name, { type: 'image/png' })])
-      if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: `Het verslag is naar PDF bewerken gestuurd als ${name}.` })
-      } else if (outcome === 'same-tab') {
-        // De andere app staat nu in deze tab; een melding is niet meer te zien.
-        return
-      } else {
-        setNotice({
-          kind: 'warning',
-          text: 'Kon het verslag niet doorgeven. Open PDF bewerken zelf en kies daar een afbeelding.',
+  /* De kaart onderaan maakt hetzelfde verslag als de panelen hiernaast, maar
+     als één A4 dat PDF bewerken op een pagina zet. */
+  useHandoff({
+    ready: archive !== null && stats.count > 0 && !busy,
+    hint: 'Open eerst een mbox-bestand met berichten.',
+    send: async () => {
+      if (!archive) return null
+      busyRef.current = true
+      setBusy(true)
+      try {
+        const name = `${csvBaseName(archive.fileNames)}-statistieken.png`
+        const blob = await reportPng(stats, {
+          names: archive.fileNames,
+          filterNote: filterActive
+            ? `filter: ${number(stats.count)} van ${number(archive.messages.length)} berichten`
+            : null,
         })
+        return [new File([blob], name, { type: 'image/png' })]
+      } finally {
+        busyRef.current = false
+        setBusy(false)
       }
-    } catch (cause) {
-      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon het verslag niet maken.' })
-    } finally {
-      busyRef.current = false
-      setBusy(false)
-    }
-  }
+    },
+  })
 
   return (
     <div class="stack mbox-stats">
@@ -493,16 +482,6 @@ export function App() {
               </p>
             </SidebarSection>
 
-            <SidebarSection title="Doorgeven">
-              <div class="actions">
-                <button type="button" class="secondary" disabled={busy || stats.count === 0} onClick={() => void handOffPdf()}>
-                  Naar PDF
-                </button>
-              </div>
-              <p class="meta">
-                Zet de cijfers als één A4 in PDF bewerken, klaar om te bewaren of bij een verslag te doen.
-              </p>
-            </SidebarSection>
           </Sidebar>
         </div>
       ) : (

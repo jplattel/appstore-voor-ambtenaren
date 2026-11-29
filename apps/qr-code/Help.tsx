@@ -10,10 +10,10 @@ export function QrHelp() {
           <li>Vul de tekst in, of de netwerknaam, de beveiliging en het wachtwoord.</li>
           <li>Kies Maak de QR-code. Het voorbeeld verschijnt.</li>
           <li>Kies Download de PNG om de afbeelding te bewaren.</li>
-          <li>Met Naar PDF zet je de code op een A4 in PDF bewerken, om hem af te drukken.</li>
+          <li>Met Naar PDF onderaan bij Doorgeven zet je de code op een A4 in PDF bewerken, om hem af te drukken.</li>
           <li>
-            Met Naar Afbeelding bewerken open je de PNG in Afbeelding bewerken, om er een pijl, kader of tekst bij te
-            zetten. De afbeelding gaat meteen mee.
+            Met Bewerken onderaan bij Doorgeven open je de PNG in Afbeelding bewerken, om er een pijl, kader of tekst
+            bij te zetten. De afbeelding gaat meteen mee.
           </li>
         </ol>
       </section>

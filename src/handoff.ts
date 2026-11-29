@@ -17,6 +17,34 @@
 
 export type HandoffOutcome = 'sent' | 'same-tab' | 'error'
 
+/* De kaart onderaan elke app vraagt hier om de bestanden. Een app meldt met
+   `useHandoff` wat hij kan geven en wanneer het klaarstaat; de kaart leest die
+   stand en toont de knoppen uit `handoffRoutes.ts`. Een app zonder
+   doorgeefknop meldt niets en krijgt dus ook geen kaart. */
+export type HandoffFiles = File[] | null
+export type HandoffSend = (to: string) => HandoffFiles | Promise<HandoffFiles>
+export type HandoffSource = { send: HandoffSend; ready: boolean; hint?: string }
+
+const noSource: HandoffSource = { send: () => null, ready: false }
+let handoffSource: HandoffSource = noSource
+const handoffListeners = new Set<() => void>()
+
+export function currentHandoffSource() {
+  return handoffSource
+}
+
+export function subscribeHandoffSource(listener: () => void) {
+  handoffListeners.add(listener)
+  return () => {
+    handoffListeners.delete(listener)
+  }
+}
+
+export function setHandoffSource(next: HandoffSource | null) {
+  handoffSource = next ?? noSource
+  for (const listener of [...handoffListeners]) listener()
+}
+
 const databaseName = 'ava-handoff'
 const storeName = 'files'
 const param = 'handoff'
@@ -50,6 +78,17 @@ export function appUrl(slug: string) {
     return here.replace(/\/apps\/[^/]+\/$/, `/apps/${slug}/`)
   }
   return `apps/${slug}.html`
+}
+
+/* De slug van de app die nu open is, afgeleid uit het adres: in de gebouwde
+   site is dat `apps/<slug>.html`, in de ontwikkelserver `/apps/<slug>/`. Zo
+   hoeft geen enkele app zijn eigen naam mee te geven aan `bootstrap`. */
+export function currentAppSlug() {
+  const here = window.location.pathname
+  const built = /\/apps\/([a-z0-9-]+)\.html$/.exec(here)
+  if (built) return built[1]
+  const dev = /\/apps\/([a-z0-9-]+)\/?$/.exec(here)
+  return dev ? dev[1] : null
 }
 
 /* Open de app en geef de bestanden mee. Het venster gaat meteen open, in de

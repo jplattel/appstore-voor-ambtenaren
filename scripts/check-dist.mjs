@@ -68,16 +68,20 @@ export async function checkDist(root) {
   }
 }
 
-/* De verbindingen op het tabblad Verbindingen komen uit `src/handoffRoutes.ts`.
-   Die lijst moet kloppen met wat de apps doen, anders noemt de winkel een knop
-   die er niet is. Wat hier wordt gecontroleerd:
+/* De verbindingen op het tabblad Verbindingen en op de doorgeefkaart onderaan
+   elke app komen uit `src/handoffRoutes.ts`. Die lijst moet kloppen met wat de
+   apps doen, anders noemt de winkel of de kaart een knop die er niet is. Wat
+   hier wordt gecontroleerd:
 
    - elke regel noemt twee apps die bestaan;
    - de ontvangende app gebruikt `acceptHandoff`, anders komt het bestand
      nergens aan;
-   - de gevende app noemt de slug van de ontvanger letterlijk, zodat een tik-
-     fout in de lijst niet stil blijft;
-   - elke `openInApp('…')` met een vaste slug staat in de lijst;
+   - de gevende app meldt zich met `useHandoff`, anders verschijnt de kaart
+     niet en ontbreekt de knop;
+   - een app die zich met `useHandoff` aanmeldt, staat ook echt als gever in de
+     lijst;
+   - een losse `openInApp('…')` met een vaste slug staat in de lijst, voor het
+     geval een app die weg alsnog zelf neemt;
    - een app die een bestand ontvangt, staat ook echt als ontvanger in de
      lijst. */
 async function checkHandoffs(root, apps, failures) {
@@ -95,7 +99,7 @@ async function checkHandoffs(root, apps, failures) {
   }))
   const known = new Set(apps.map((app) => app.slug))
   const receivers = new Set()
-  const givers = new Map()
+  const givers = new Set()
   const literalCalls = []
 
   for (const app of apps) {
@@ -106,8 +110,8 @@ async function checkHandoffs(root, apps, failures) {
       if (!entry.isFile() || !/\.tsx?$/.test(entry.name)) continue
       text += await readFile(path.join(directory, entry.name), 'utf8')
     }
-    givers.set(app.slug, text)
     if (text.includes('acceptHandoff(')) receivers.add(app.slug)
+    if (text.includes('useHandoff(')) givers.add(app.slug)
     for (const match of text.matchAll(/openInApp\(\s*'([a-z0-9-]+)'/g)) {
       literalCalls.push({ from: app.slug, to: match[1] })
     }
@@ -128,8 +132,14 @@ async function checkHandoffs(root, apps, failures) {
     if (!receivers.has(route.to)) {
       failures.push(`src/handoffRoutes.ts sends a file to ${route.to}, but that app has no acceptHandoff`)
     }
-    if (!givers.get(route.from).includes(`'${route.to}'`)) {
-      failures.push(`src/handoffRoutes.ts lists ${pair}, but apps/${route.from} never names ${route.to}`)
+    if (!givers.has(route.from)) {
+      failures.push(`src/handoffRoutes.ts lists ${pair}, but apps/${route.from} does not use useHandoff`)
+    }
+  }
+
+  for (const slug of givers) {
+    if (!declared.some((route) => route.from === slug)) {
+      failures.push(`apps/${slug} uses useHandoff, but src/handoffRoutes.ts does not give anything from it`)
     }
   }
 

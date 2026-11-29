@@ -15,7 +15,7 @@ export function StatsHelp() {
           <li>Vul bij “Mijn adressen” je eigen e-mailadres in om verzonden en ontvangen te scheiden.</li>
           <li>Download de cijfers als CSV voor een spreadsheet.</li>
           <li>
-            Met Naar PDF bij Doorgeven gaan dezelfde cijfers als één A4 naar PDF bewerken; die app krijgt
+            Met Naar PDF onderaan bij Doorgeven gaan dezelfde cijfers als één A4 naar PDF bewerken; die app krijgt
             het verslag meteen mee.
           </li>
         </ol>

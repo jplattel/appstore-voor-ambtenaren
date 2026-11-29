@@ -1,7 +1,6 @@
 import type { ComponentChildren } from 'preact'
-import { downloadBlob, DropZone, Status, useUnsavedGuard, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, Status, useHandoff, useUnsavedGuard, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
-import { openInApp } from '@shared/handoff'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { exampleFiles } from './example'
 import { folderFromDirectory, folderFromFileList, folderFromTexts, folderFromTransfer, type Folder } from './folder'
@@ -260,33 +259,21 @@ export function App() {
     }
   }
 
-  /* Het bestand dat je nu bewerkt meteen aan een andere app geven, zonder
-     eerst op te slaan. Zwart lakken haalt namen en nummers eruit; Tekstniveau
-     checken kijkt hoe eenvoudig de tekst leest. */
-  async function handOff(slug: string, app: string) {
-    const filePath = pathRef.current
-    if (!filePath || busyRef.current) return
-    setBusy(true)
-    try {
-      const text = markdownNow()
-      const name = baseName(filePath)
-      const outcome = await openInApp(slug, [new File([text], name, { type: 'text/markdown;charset=utf-8' })])
-      if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: `${name} is naar ${app} gestuurd.` })
-      } else if (outcome === 'same-tab') {
-        // De andere app staat nu in deze tab; een melding is niet meer te zien.
-        return
-      } else {
-        setNotice({ kind: 'warning', text: `Kon het bestand niet doorgeven. Open ${app} zelf en kies het daar.` })
-      }
-    } catch (cause) {
-      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon het bestand niet doorgeven.' })
-    } finally {
-      setBusy(false)
-    }
-  }
+  /* De kaart onderaan geeft het bestand dat je nu bewerkt door, zonder eerst op
+     te slaan. Zwart lakken haalt namen en nummers eruit; Tekstniveau checken
+     kijkt hoe eenvoudig de tekst leest. */
+  useHandoff({
+    ready: path !== null && !busy,
+    hint: 'Open eerst een Markdown-bestand.',
+    send: () => {
+      const filePath = pathRef.current
+      if (!filePath) return null
+      return [new File([markdownNow()], baseName(filePath), { type: 'text/markdown;charset=utf-8' })]
+    },
+  })
 
-  async function discard() {    const next = pendingRef.current
+  async function discard() {
+    const next = pendingRef.current
     setPending(null)
     setLinking(false)
     if (next?.kind === 'close') {
@@ -442,22 +429,6 @@ export function App() {
                         Verwerpen
                       </button>
                     ) : null}
-                    <button
-                      type="button"
-                      class="secondary"
-                      disabled={busy}
-                      onClick={() => void handOff('zwart-lakken', 'Zwart lakken')}
-                    >
-                      Zwart lakken
-                    </button>
-                    <button
-                      type="button"
-                      class="secondary"
-                      disabled={busy}
-                      onClick={() => void handOff('tekst-niveau-checken', 'Tekstniveau checken')}
-                    >
-                      Taalniveau checken
-                    </button>
                   </p>
                   {mode === 'wysiwyg' ? (
                     <div class="toolbar">

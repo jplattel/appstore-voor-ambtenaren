@@ -1,15 +1,16 @@
 /* Welke apps een bestand aan welke app doorgeven. De winkel zet deze regels op
-   het tabblad Verbindingen, een blok per app die opent; de apps zelf roepen
-   `openInApp` aan en weten van deze lijst niets.
+   het tabblad Verbindingen, een blok per app die opent. Dezelfde lijst vult de
+   doorgeefkaart onderaan elke app: een app meldt met `useHandoff` hoe hij zijn
+   bestand maakt, en de kaart toont de regels waar deze app de gever is.
 
    De volgorde in dit bestand is alleen voor de leesbaarheid van de bron: eerst
    de regels die bij elkaar horen. De winkel groepeert zelf per app en zet die
    groepen op naam.
 
    `scripts/check-dist.mjs` controleert bij elke build dat deze lijst klopt met
-   de `openInApp('…')`-aanroepen in de apps, en dat elke ontvanger
-   `acceptHandoff` gebruikt. Een regel op het tabblad is dus nooit een
-   verbinding die alleen in de winkel bestaat. */
+   de `useHandoff`-aanmeldingen en `acceptHandoff`-ontvangers in de apps. Een
+   regel op het tabblad of op de kaart is dus nooit een verbinding die alleen
+   in de winkel bestaat. */
 export type HandoffRoute = { from: string; to: string; label: string }
 
 export const handoffRoutes: HandoffRoute[] = [

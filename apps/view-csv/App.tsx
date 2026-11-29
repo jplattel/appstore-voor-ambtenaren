@@ -1,6 +1,6 @@
-import { decodeText, downloadBlob, DropZone, Status, textEncodings, type Notice, type TextEncoding } from '@shared/_components'
+import { decodeText, downloadBlob, DropZone, Status, textEncodings, useHandoff, type Notice, type TextEncoding } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
-import { acceptHandoff, openInApp } from '@shared/handoff'
+import { acceptHandoff } from '@shared/handoff'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import './csv.css'
 import {
@@ -352,26 +352,6 @@ export function App() {
     setNotice({ kind: 'success', text: `${name} opgeslagen.${report.note ? ` ${report.note}` : ''}` })
   }
 
-  /* De PDF als pagina in PDF bewerken, om hem bij een brief te leggen of te
-     splitsen. Eerst bewaren hoeft niet. */
-  async function handOffPdf() {
-    const report = await buildPdf()
-    if (!report) return
-    const name = `${fileStem(fileName ?? '')}-selectie.pdf`
-    const outcome = await openInApp('edit-pdf', [new File([report.blob], name, { type: 'application/pdf' })])
-    if (outcome === 'sent') {
-      setNotice({ kind: 'success', text: `De selectie is naar PDF bewerken gestuurd als ${name}.` })
-    } else if (outcome === 'same-tab') {
-      // De andere app staat nu in deze tab; een melding is niet meer te zien.
-      return
-    } else {
-      setNotice({
-        kind: 'warning',
-        text: 'Kon de selectie niet doorgeven. Kies Opslaan als PDF en open het bestand daar.',
-      })
-    }
-  }
-
   /* De naam van het tekstbestand met de selectie. Zonder bruikbare naam uit
      het CSV-bestand heet het simpelweg selectie.txt. */
   function selectionName() {
@@ -396,46 +376,6 @@ export function App() {
     const name = selectionName()
     downloadBlob(new Blob([selectionText(rows)], { type: 'text/plain;charset=utf-8' }), name)
     setNotice({ kind: 'success', text: `${name} opgeslagen, één regel per rij.` })
-  }
-
-  async function handOffText() {
-    const rows = chosenRows()
-    if (!rows || !fileName) return
-    const name = selectionName()
-    const outcome = await openInApp('tekst-niveau-checken', [
-      new File([selectionText(rows)], name, { type: 'text/plain;charset=utf-8' }),
-    ])
-    if (outcome === 'sent') {
-      setNotice({ kind: 'success', text: `De selectie is naar Tekstniveau checken gestuurd als ${name}.` })
-    } else if (outcome === 'same-tab') {
-      return
-    } else {
-      setNotice({
-        kind: 'warning',
-        text: 'Kon de selectie niet doorgeven. Kies Opslaan als tekst en open het bestand daar.',
-      })
-    }
-  }
-
-  /* Dezelfde tekst naar Zwart lakken, om telefoonnummers, namen of andere
-     persoonsgegevens uit de selectie te halen voordat je hem deelt. */
-  async function handOffRedact() {
-    const rows = chosenRows()
-    if (!rows || !fileName) return
-    const name = selectionName()
-    const outcome = await openInApp('zwart-lakken', [
-      new File([selectionText(rows)], name, { type: 'text/plain;charset=utf-8' }),
-    ])
-    if (outcome === 'sent') {
-      setNotice({ kind: 'success', text: `De selectie is naar Zwart lakken gestuurd als ${name}.` })
-    } else if (outcome === 'same-tab') {
-      return
-    } else {
-      setNotice({
-        kind: 'warning',
-        text: 'Kon de selectie niet doorgeven. Kies Opslaan als tekst en open het bestand daar.',
-      })
-    }
   }
 
   const indexes = useMemo(() => (table ? table.rows.map((_, index) => index) : []), [table])
@@ -467,6 +407,23 @@ export function App() {
   const columnCount = included.filter(Boolean).length
   const canExport = table !== null && picked.length > 0 && columnCount > 0
   const saving = busy || pdfBusy
+
+  /* De kaart onderaan geeft de selectie door: als PDF aan PDF bewerken, of als
+     platte tekst aan de leesbaarheidscheck en aan Zwart lakken. */
+  useHandoff({
+    ready: canExport && !saving,
+    hint: 'Kies eerst een of meer rijen.',
+    send: async (to) => {
+      const rows = chosenRows()
+      if (!rows || !fileName) return null
+      if (to === 'edit-pdf') {
+        const report = await buildPdf()
+        if (!report) return null
+        return [new File([report.blob], `${fileStem(fileName)}-selectie.pdf`, { type: 'application/pdf' })]
+      }
+      return [new File([selectionText(rows)], selectionName(), { type: 'text/plain;charset=utf-8' })]
+    },
+  })
 
   return (
     <div class="stack">
@@ -689,25 +646,6 @@ export function App() {
             </button>
             <button type="button" class="secondary" disabled={!canExport || saving} onClick={saveText}>
               Opslaan als tekst
-            </button>
-          </p>
-          {/* De PDF en de tekst gaan ook rechtstreeks naar een app die ermee
-              verder werkt, zonder eerst op te slaan. */}
-          <p class="actions handoff">
-            <span class="handoff-label">Doorgeven</span>
-            <button
-              type="button"
-              class="secondary"
-              disabled={!canExport || saving}
-              onClick={() => void handOffPdf()}
-            >
-              Naar PDF bewerken
-            </button>
-            <button type="button" class="secondary" disabled={!canExport || saving} onClick={() => void handOffText()}>
-              Taalniveau checken
-            </button>
-            <button type="button" class="secondary" disabled={!canExport || saving} onClick={() => void handOffRedact()}>
-              Zwart lakken
             </button>
           </p>
           {copyText ? <textarea rows={6} readOnly value={copyText} /> : null}

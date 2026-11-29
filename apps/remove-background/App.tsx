@@ -4,6 +4,7 @@ import {
   previewDownload,
   Status,
   useBatchCancel,
+  useHandoff,
   useModelReady,
   usePasteFiles,
   type BatchFailure,
@@ -11,7 +12,6 @@ import {
   type Notice,
 } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
-import { openInApp } from '@shared/handoff'
 import { sampleImage } from '@shared/sampleImage'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './remove.css'
@@ -165,27 +165,17 @@ export function App() {
   const name = file ? pngName(file.name) : ''
   const zipName = `${(file?.name ?? 'fotos').replace(/\.[^.]+$/, '') || 'fotos'}-zonder-achtergrond.zip`
 
-  /* De foto zonder achtergrond meteen aan Afbeelding bewerken geven, om er een
-     andere achtergrond achter te zetten of een tekst bij te plaatsen. */
-  async function editResult(result: BatchResult) {
-    setNotice(null)
-    try {
-      const outcome = await openInApp('edit-image', [new File([result.blob], result.name, { type: 'image/png' })])
-      if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: `${result.name} is naar Afbeelding bewerken gestuurd.` })
-      } else if (outcome === 'same-tab') {
-        // De andere app staat nu in deze tab; een melding is niet meer te zien.
-        return
-      } else {
-        setNotice({
-          kind: 'warning',
-          text: 'Kon de foto niet doorgeven. Open Afbeelding bewerken zelf en kies het bestand daar.',
-        })
-      }
-    } catch (cause) {
-      setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de foto niet doorgeven.' })
-    }
-  }
+  /* De kaart onderaan geeft de foto's zonder achtergrond aan Afbeelding
+     bewerken, om er een andere achtergrond achter te zetten of tekst bij te
+     plaatsen. */
+  useHandoff({
+    ready: results.length > 0 && !busy,
+    hint: 'Verwijder eerst de achtergrond van een foto.',
+    send: () =>
+      results.length > 0
+        ? results.map((result) => new File([result.blob], result.name, { type: 'image/png' }))
+        : null,
+  })
 
   return (
     <div class="stack">
@@ -227,8 +217,6 @@ export function App() {
             zipName={zipName}
             onStop={cancel.stop}
             stopping={cancel.stopping}
-            sendLabel="Bewerken"
-            onSend={(result) => void editResult(result)}
           />
           {previewUrl || sourceUrl ? (
             <p class={previewUrl ? 'preview-frame' : undefined}>

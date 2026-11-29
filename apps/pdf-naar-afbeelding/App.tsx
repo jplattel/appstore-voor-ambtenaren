@@ -1,6 +1,6 @@
-import { downloadBlob, DropZone, FileButton, Sidebar, SidebarSection, Status, usePasteFiles, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, FileButton, Sidebar, SidebarSection, Status, useHandoff, usePasteFiles, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
-import { acceptHandoff, openInApp } from '@shared/handoff'
+import { acceptHandoff } from '@shared/handoff'
 import { samplePdf } from '@shared/samplePdf'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import './images.css'
@@ -125,21 +125,22 @@ export function App() {
     }
   }
 
-  /* De afbeelding doorgeven aan Afbeelding bewerken, zonder eerst op te slaan. */
-  async function editImage(item: Rendered) {
-    const type = item.blob.type || (item.name.toLowerCase().endsWith('.jpg') ? 'image/jpeg' : 'image/png')
-    const outcome = await openInApp('edit-image', [new File([item.blob], item.name, { type })])
-    if (outcome === 'sent') {
-      setNotice({ kind: 'success', text: `${item.name} is naar Afbeelding bewerken gestuurd.` })
-    } else if (outcome === 'same-tab') {
-      // De andere app staat nu in deze tab; een melding is niet meer te zien.
-      return
-    } else {
-      setNotice({ kind: 'warning', text: 'Kon de afbeelding niet doorgeven. Open Afbeelding bewerken zelf en kies haar daar.' })
-    }
-  }
+  /* De kaart onderaan geeft de pagina-afbeeldingen aan Afbeelding bewerken,
+     zonder eerst op te slaan. */
+  useHandoff({
+    ready: results.length > 0 && !busy,
+    hint: 'Zet eerst pagina’s om naar afbeeldingen.',
+    send: () =>
+      results.length > 0
+        ? results.map((item) => {
+            const type = item.blob.type || (item.name.toLowerCase().endsWith('.jpg') ? 'image/jpeg' : 'image/png')
+            return new File([item.blob], item.name, { type })
+          })
+        : null,
+  })
 
-  async function saveAll() {    if (results.length === 0) return
+  async function saveAll() {
+    if (results.length === 0) return
     if (results.length === 1) {
       downloadBlob(results[0].blob, results[0].name)
       setNotice({ kind: 'success', text: `${results[0].name} opgeslagen.` })
@@ -194,9 +195,6 @@ export function App() {
                         <span class="meta">{size(item.blob.size)}</span>
                         <button type="button" class="secondary" onClick={() => downloadBlob(item.blob, item.name)}>
                           Opslaan
-                        </button>
-                        <button type="button" class="secondary" onClick={() => void editImage(item)}>
-                          Bewerken
                         </button>
                       </figcaption>
                     </figure>

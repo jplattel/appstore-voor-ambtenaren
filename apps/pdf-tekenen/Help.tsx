@@ -7,8 +7,9 @@ export function DrawHelp() {
         <p>Je tekent op de pagina. De tekening wordt vast op de PDF gezet.</p>
         <p>
           De pagina staat links in het werkvlak en houdt de volle breedte van dat vlak. Het gereedschap staat in de
-          zijbalk ernaast, in groepjes: Gereedschap, Pagina, Geschiedenis, Opslaan en Doorgeven. Op een smal scherm,
-          zoals een telefoon, zakt de zijbalk onder de pagina en kun je gewoon door blijven tekenen.
+          zijbalk ernaast, in groepjes: Gereedschap, Pagina, Geschiedenis en Opslaan. Onderaan de pagina staat de kaart
+          Doorgeven. Op een smal scherm, zoals een telefoon, zakt de zijbalk onder de pagina en kun je gewoon door
+          blijven tekenen.
         </p>
         <ol>
           <li>Zet een PDF neer.</li>
@@ -19,7 +20,9 @@ export function DrawHelp() {
           <li>
             Ongedaan maakt de laatste stap ongedaan. Blader bij Pagina naar een andere pagina om daar te tekenen.
           </li>
-          <li>Sla de PDF op bij Opslaan, of geef hem bij Doorgeven meteen door aan PDF verkleinen.</li>
+          <li>
+            Sla de PDF op bij Opslaan, of geef hem onderaan bij Doorgeven meteen door aan PDF verkleinen.
+          </li>
         </ol>
       </section>
       <section class="panel">

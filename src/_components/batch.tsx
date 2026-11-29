@@ -37,10 +37,6 @@ type BatchOutputsProps = {
      stoppen betekent: wat al klaar is, blijft staan. */
   onStop?: () => void
   stopping?: boolean
-  /* Een extra knop per resultaat, bijvoorbeeld om het bestand meteen aan een
-     andere app te geven. Zonder deze prop verandert er niets aan het paneel. */
-  onSend?: (result: BatchResult) => void
-  sendLabel?: string
 }
 
 /**
@@ -57,8 +53,6 @@ export function BatchOutputs({
   zipName,
   onStop,
   stopping = false,
-  onSend,
-  sendLabel = 'Doorgeven',
 }: BatchOutputsProps) {
   if (results.length === 0 && failures.length === 0) return null
   const done = results.length + failures.length
@@ -81,11 +75,6 @@ export function BatchOutputs({
         {results.map((result, index) => (
           <li key={`${result.name}-${index}`}>
             <span class="batch-name">{result.name}</span>
-            {onSend ? (
-              <button type="button" class="secondary" disabled={busy} onClick={() => onSend(result)}>
-                {sendLabel}
-              </button>
-            ) : null}
             <button type="button" class="secondary" onClick={() => downloadBlob(result.blob, result.name)}>
               Bewaar
             </button>

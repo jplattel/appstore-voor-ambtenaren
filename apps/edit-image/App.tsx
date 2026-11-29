@@ -6,6 +6,7 @@ import {
   SidebarSection,
   Status,
   useBatchCancel,
+  useHandoff,
   usePasteFiles,
   useUndoKeys,
   useUnsavedGuard,
@@ -13,7 +14,7 @@ import {
   type Notice,
 } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
-import { acceptHandoff, openInApp } from '@shared/handoff'
+import { acceptHandoff } from '@shared/handoff'
 import { sampleImage } from '@shared/sampleImage'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import './edit.css'
@@ -349,41 +350,22 @@ export function App() {
     setTool('blur')
   }
 
-  /* De bewerkte afbeelding aan PDF bewerken geven, die er een pagina van
-     maakt. Zo voeg je een bewerkte foto of scan bij een document zonder eerst
-     op te slaan en weer te kiezen. */
-  async function handOffPdf() {
-    if (!file || !image || busyRef.current) return
-    if (problem) {
-      setNotice({ kind: 'error', text: problem })
-      return
-    }
-    setBusy(true)
-    setNotice(null)
-    try {
-      const blob = await exportEdit(image, edit, 'image/png', 1, marks, blurStrength, shapes, thickness)
-      const name = outputName(file.name, 'png')
-      const outcome = await openInApp('edit-pdf', [new File([blob], name, { type: 'image/png' })])
-      if (outcome === 'sent') {
-        setNotice({ kind: 'success', text: `${name} is naar PDF bewerken gestuurd.` })
-      } else if (outcome === 'same-tab') {
-        // De andere app staat nu in deze tab; een melding is niet meer te zien.
-        return
-      } else {
-        setNotice({
-          kind: 'warning',
-          text: 'Kon de afbeelding niet doorgeven. Open PDF bewerken zelf en kies de afbeelding daar.',
-        })
+  /* De kaart onderaan geeft de bewerkte afbeelding door aan PDF bewerken, die
+     er een pagina van maakt. Zo hoef je hem niet eerst op te slaan. */
+  useHandoff({
+    ready: file !== null && image !== null && !problem && !busy,
+    hint: problem ?? 'Open eerst een afbeelding.',
+    send: async () => {
+      if (!file || !image || problem) return null
+      setBusy(true)
+      try {
+        const blob = await exportEdit(image, edit, 'image/png', 1, marks, blurStrength, shapes, thickness)
+        return [new File([blob], outputName(file.name, 'png'), { type: 'image/png' })]
+      } finally {
+        setBusy(false)
       }
-    } catch (cause) {
-      setNotice({
-        kind: 'error',
-        text: cause instanceof Error ? cause.message : 'Kon de afbeelding niet doorgeven.',
-      })
-    } finally {
-      setBusy(false)
-    }
-  }
+    },
+  })
 
   /* Hetzelfde recept op meer afbeeldingen: draaien, kleur, vlakken, tekenen en
      het kader. De breedte en hoogte schalen mee met de foto, zodat een recept
@@ -1006,14 +988,6 @@ export function App() {
                   Herstel
                 </button>
               </div>
-            </SidebarSection>
-            <SidebarSection title="Doorgeven">
-              <p class="actions">
-                <button type="button" class="secondary" disabled={busy || !!problem} onClick={() => void handOffPdf()}>
-                  Naar PDF
-                </button>
-              </p>
-              <p class="meta">Opent PDF bewerken en zet deze afbeelding op een pagina, zonder eerst op te slaan.</p>
             </SidebarSection>
             <SidebarSection title="Op meer afbeeldingen">
               <p class="meta">
