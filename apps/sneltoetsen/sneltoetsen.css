@@ -1,0 +1,340 @@
+/* Het voorbeeld van de kaart is een vel papier: het houdt daarom altijd de
+   lichte kleuren, ook in het donkere thema. Dezelfde kleuren als in de PDF,
+   zodat je op het scherm ziet wat er op papier komt. Vandaar de eigen
+   variabelen hieronder in plaats van de themavariabelen van de winkel. */
+.sheet-paper {
+  --paper-ink: #22183b;
+  --paper-muted: #5d5573;
+  --paper-line: #dfe3f2;
+  --paper-accent: #3f66e6;
+  --paper-chip: #eef2fe;
+  --paper-chip-line: #c6d3f4;
+  --paper-key: 9.5rem;
+
+  background: #fff;
+  color: var(--paper-ink);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.sheet-band {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1.5rem;
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-size: 0.85rem;
+}
+
+.sheet-band-icon {
+  width: auto;
+  height: 1.1rem;
+}
+
+.sheet-band-aside {
+  margin-left: auto;
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+
+.sheet-head {
+  padding: 1.5rem 1.5rem 0;
+}
+
+.sheet-eyebrow {
+  margin: 0;
+  color: var(--paper-accent);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.sheet-head h2 {
+  margin: 0.1rem 0 0.2rem;
+  font-size: 1.7rem;
+  line-height: 1.2;
+  color: var(--paper-ink);
+}
+
+.sheet-meta {
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: 0.78rem;
+}
+
+.sheet-intro {
+  margin: 0.5rem 0 0;
+  max-width: 62ch;
+  color: var(--paper-muted);
+  font-size: 0.85rem;
+}
+
+.sheet-body {
+  display: grid;
+  gap: 1.1rem;
+  padding: 1.25rem 1.5rem 1.6rem;
+}
+
+.sheet-body.is-both {
+  --paper-key: 14rem;
+}
+
+.sheet-section h3 {
+  margin: 0 0 0.35rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--paper-line);
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  color: var(--paper-ink);
+}
+
+.sheet-section ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet-row {
+  display: grid;
+  grid-template-columns: var(--paper-key) 1fr;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.12rem 0;
+}
+
+.sheet-keys {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.is-both .sheet-keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.sheet-keyline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  align-items: center;
+}
+
+.sheet-plus {
+  margin: 0 0.1rem;
+  color: var(--paper-muted);
+  font-size: 0.7rem;
+}
+
+.sheet-empty {
+  color: var(--paper-muted);
+}
+
+.sheet-note {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--paper-ink);
+}
+
+/* De toetsblokjes binnen het papier volgen de PDF en niet het thema. */
+.sheet-paper kbd {
+  border-color: var(--paper-chip-line);
+  border-bottom-width: 1px;
+  background: var(--paper-chip);
+  color: var(--paper-ink);
+  font-size: 0.76rem;
+  padding: 0.05rem 0.32rem;
+}
+
+.is-both .sheet-keyline.is-muted kbd {
+  background: #f6f7fb;
+}
+
+/* De balk boven de kaart: systeemkeuze links, de twee handelingen rechts. */
+.sheet-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.sheet-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sheet-platform-label {
+  margin: 0;
+}
+
+.segmented {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--panel);
+}
+
+.segmented-button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  padding: 0.4rem 0.85rem;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.segmented-button:hover {
+  color: var(--ink);
+}
+
+.segmented-button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* De lijst met kaarten in de zijbalk. */
+.sheet-nav {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.sheet-nav-button {
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: none;
+  color: var(--ink);
+  padding: 0.35rem 0.5rem;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sheet-nav-button:hover {
+  background: var(--paper);
+}
+
+.sheet-nav-button[aria-current='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* De bewerker van een eigen kaart. */
+.editor {
+  display: grid;
+  gap: 1rem;
+}
+
+.editor-head {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.editor-field {
+  display: grid;
+  gap: 0.2rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.editor-section {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+}
+
+.editor-section-head {
+  display: flex;
+  gap: 0.6rem;
+  align-items: end;
+}
+
+.editor-section-head .editor-field {
+  flex: 1;
+}
+
+.editor-rows {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editor-row {
+  display: grid;
+  grid-template-columns: 11rem 1fr auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.editor-buttons {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.icon-button {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.editor-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+.button.small {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8rem;
+  justify-self: start;
+}
+
+@media (max-width: 46rem) {
+  .sheet-row,
+  .is-both .sheet-keys {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-row,
+  .editor-section-head {
+    grid-template-columns: 1fr;
+    display: grid;
+  }
+
+  .editor-buttons {
+    justify-content: flex-start;
+  }
+}

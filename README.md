@@ -8,13 +8,14 @@ A static store of offline apps. Each app builds to one HTML file with its JavaSc
 npm install
 ```
 
-Set the store name and public URL in `site.json` before you publish. Every footer names the store and links it to `url`; the footer then names the Pilot Informatie Autonomie and, when `github` is set, adds a link to the source code on GitHub. The URL must start with `http://` or `https://`. `github` is an optional `owner/repo`. When it is set, the store shows a form that opens a prefilled GitHub issue. Leave it empty to hide the form.
+Set the store name and public URL in `site.json` before you publish. Every footer names the store and links it to `url`; the footer then names the Pilot Informatie Autonomie and, when `github` is set, adds a link to the source code on GitHub. The URL must start with `http://` or `https://`. `github` is an optional `owner/repo` and `email` an optional address. When either is set, the store shows a form for an idea, an improvement, or a bug. GitHub opens a prefilled issue; `email` adds the same report as a prefilled email. Leave both empty to hide the form.
 
 ```json
 {
   "name": "Appstore voor ambtenaren",
   "url": "https://example.com/",
   "github": "",
+  "email": "",
   "pages": [
     { "id": "apps", "label": "Apps", "kind": "apps" },
     {
@@ -28,7 +29,7 @@ Set the store name and public URL in `site.json` before you publish. Every foote
 }
 ```
 
-`pages` is the tab bar: the order in the array is the order on the page, and each `label` is the text on the tab. The page with `kind: "apps"` is the app list and must come first; `kind: "idea"` is the idea form. Every other page is text: a `heading` and one or more `paragraphs`. Add `"digests": true` to a page to append the table of SHA-256 fingerprints that the build generates.
+`pages` is the tab bar: the order in the array is the order on the page, and each `label` is the text on the tab. The page with `kind: "apps"` is the app list and must come first; `kind: "idea"` is the form for ideas, improvements, and bugs. Every other page is text: a `heading` and one or more `paragraphs`. Add `"digests": true` to a page to append the table of SHA-256 fingerprints that the build generates.
 
 ## Commands
 
