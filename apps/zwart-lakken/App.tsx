@@ -1,4 +1,4 @@
-import { downloadBlob, FileButton, Status, useModelReady, usePasteFiles, type Notice } from '@shared/_components'
+import { downloadBlob, FileButton, Status, useModelReady, usePasteFiles, useUndoKeys, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
 import { acceptHandoff } from '@shared/handoff'
 import { Fragment } from 'preact'
@@ -40,6 +40,12 @@ export function App() {
   // Soorten die je hebt uitgezet: die blijven staan.
   const [off, setOff] = useState<Set<GroupId>>(new Set())
   const [manual, setManual] = useState<Range[]>([])
+  // Elke zelfgetrokken lak is een stap. Zonder deze twee stapels is een stuk
+  // dat je per ongeluk lakte niet meer terug te halen: de selectie is dan weg
+  // en dezelfde plek opnieuw vinden is gepriegel.
+  const [marksPast, setMarksPast] = useState<Range[][]>([])
+  const [marksFuture, setMarksFuture] = useState<Range[][]>([])
+  const manualRef = useRef<Range[]>([])
   const [applied, setApplied] = useState<Range[]>([])
   const [output, setOutput] = useState('')
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -47,6 +53,7 @@ export function App() {
   const busyRef = useRef(false)
   busyRef.current = busy
   fileRef.current = file
+  manualRef.current = manual
   const modelReady = useModelReady(preload)
   // Een PDF of Word-bestand uit het klembord komt net zo binnen als een
   // gesleept bestand. Tekst plakken blijft gewoon in het tekstvak.
@@ -102,6 +109,9 @@ export function App() {
     setFound([])
     setOff(new Set())
     setManual([])
+    manualRef.current = []
+    setMarksPast([])
+    setMarksFuture([])
     setSelection(null)
     setApplied([])
     setOutput('')
@@ -220,6 +230,43 @@ export function App() {
     }
   }
 
+  /**
+   * Een nieuwe stand van de zelfgetrokken lakken, met de stapel erachter.
+   * `jump` is alleen waar bij een nieuwe lak: bij terug- en vooruitzetten wil
+   * je blijven waar je staat.
+   */
+  function publishMarks(next: Range[], past: Range[][], future: Range[][], jump: boolean) {
+    manualRef.current = next
+    setManual(next)
+    setMarksPast(past)
+    setMarksFuture(future)
+    show(sourceRef.current?.value ?? source, [...rangesOf(found, off), ...next], jump)
+  }
+
+  function undoMarks() {
+    const past = marksPast
+    if (past.length === 0) return
+    const previous = past[past.length - 1] ?? []
+    publishMarks(previous, past.slice(0, -1), [manualRef.current, ...marksFuture], false)
+    setNotice({
+      kind: 'info',
+      text: previous.length === 0 ? 'De laatste lak is teruggedraaid.' : `Terug naar ${previous.length} zelfgetrokken lakken.`,
+    })
+  }
+
+  function redoMarks() {
+    const future = marksFuture
+    if (future.length === 0) return
+    const [next, ...rest] = future
+    publishMarks(next ?? [], [...marksPast, manualRef.current], rest, false)
+    setNotice({ kind: 'info', text: 'De lak is teruggezet.' })
+  }
+
+  // In dit veld begint het lakken: de selectie staat er, dus de cursor ook.
+  // Alleen zolang er een stap terug te zetten is, pakt de app de toetsen daar
+  // over; anders houdt het veld zijn eigen undo van het typen.
+  useUndoKeys(undoMarks, redoMarks, { inFields: marksPast.length > 0 || marksFuture.length > 0 })
+
   function lakSelection() {
     if (busyRef.current) return
     const box = sourceRef.current
@@ -234,8 +281,10 @@ export function App() {
       return
     }
     const next = cover([...manual, { start, end }])
-    setManual(next)
-    show(source, [...rangesOf(found, off), ...next])
+    // Een selectie die al binnen een bestaande lak valt verandert niets; die
+    // hoort geen stap in de geschiedenis te worden.
+    if (sameRanges(next, manual)) return
+    publishMarks(next, [...marksPast, manual], [], true)
   }
   lakRef.current = lakSelection
 
@@ -433,10 +482,30 @@ export function App() {
             Lak selectie
             <kbd class="lak-key">x</kbd>
           </button>
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy || marksPast.length === 0}
+            aria-keyshortcuts="Control+Z"
+            title="Zet de laatste lak terug (Ctrl+Z)"
+            onClick={undoMarks}
+          >
+            Terug
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy || marksFuture.length === 0}
+            aria-keyshortcuts="Control+Shift+Z"
+            title="Zet de lak weer (Ctrl+Shift+Z)"
+            onClick={redoMarks}
+          >
+            Vooruit
+          </button>
         </p>
         <p class="meta">
           {ready
-            ? 'Selecteer in de tekst bij stap 1 een stuk en kies Lak selectie, of druk op x terwijl het stuk geselecteerd is.'
+            ? 'Selecteer in de tekst bij stap 1 een stuk en kies Lak selectie, of druk op x terwijl het stuk geselecteerd is. Met Ctrl+Z haal je de laatste lak terug.'
             : 'Plak eerst tekst of kies een bestand bij stap 1.'}
         </p>
       </section>
@@ -567,6 +636,12 @@ function isTyping(node: HTMLElement) {
   if (node.isContentEditable) return true
   const tag = node.tagName
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+}
+
+/** Twee standen van de zelfgetrokken lakken zijn gelijk als elke plek gelijk is. */
+function sameRanges(left: Range[], right: Range[]) {
+  if (left.length !== right.length) return false
+  return left.every((range, index) => range.start === right[index]?.start && range.end === right[index]?.end)
 }
 
 function fileHint(file: BoundFile | null) {
