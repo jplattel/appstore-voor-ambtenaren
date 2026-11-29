@@ -70,6 +70,49 @@ body {
   margin: 0;
 }
 
+/* Alleen voor de schermlezer: het element bestaat en wordt voorgelezen, maar
+   neemt geen ruimte in. Gebruikt door de levende meldingen en de sleephulp. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Het vlak waar je een bestand op laat vallen licht op zodra je erboven hangt.
+   Zonder dat signaal ziet een mislukte sleep eruit als een klik die niets deed. */
+.panel.dropzone {
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.panel.dropzone.is-over {
+  border-color: var(--accent);
+  background: var(--info-bg);
+}
+
+.panel.dropzone.is-over p {
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel.dropzone {
+    transition: none;
+  }
+}
+
+/* De kaart die verschijnt als een app tijdens het tekenen vastloopt. Hij houdt
+   dezelfde maat als de andere panelen, zodat de pagina niet verspringt. */
+.app-crash h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
 /* De merkbalk boven elke app en boven de winkel. Hij loopt van rand tot rand,
    buiten de smalle kolom om, en draagt het icoon en de naam van de Pilot met
    dezelfde tekening als op de site. De witte letters horen bij het blauwe

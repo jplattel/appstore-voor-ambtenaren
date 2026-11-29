@@ -1,4 +1,4 @@
-import { DropZone, previewDownload, Status, type Notice } from '@shared/_components'
+import { DropZone, previewDownload, Status, usePasteFiles, type Notice } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { openInApp } from '@shared/handoff'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -16,6 +16,7 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   busyRef.current = busy
+  usePasteFiles((files) => void load(asFileList(...files)))
 
   useEffect(
     () =>

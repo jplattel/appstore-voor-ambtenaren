@@ -5,7 +5,10 @@ import {
   Sidebar,
   SidebarSection,
   Status,
+  useBatchCancel,
+  usePasteFiles,
   useUndoKeys,
+  useUnsavedGuard,
   zipFiles,
   type Notice,
 } from '@shared/_components'
@@ -77,10 +80,17 @@ export function App() {
   const undoRef = useRef<Snapshot[]>([])
   const redoRef = useRef<Snapshot[]>([])
   const stateRef = useRef<Snapshot | null>(null)
+  // De stand zoals het bestand binnenkwam. Zolang de bewerking daarmee
+  // overeenkomt, valt er niets te verliezen en vraagt herladen niets.
+  const baselineRef = useRef<Snapshot | null>(null)
   const [, setHistoryTick] = useState(0)
   busyRef.current = busy
   stateRef.current = { edit, marks, shapes, blurStrength, thickness, ink, label, output, quality }
+  const dirty = baselineRef.current !== null && !sameSnapshot(stateRef.current, baselineRef.current)
   useUndoKeys(undo, redo)
+  useUnsavedGuard(dirty)
+  const cancel = useBatchCancel()
+  usePasteFiles((incoming) => void loadFile(asFileList(...incoming)))
   /* Een andere app kan deze openen en meteen een of meer afbeeldingen meegeven.
      De eerste komt in het werkvlak, de rest staat klaar voor het recept. */
   useEffect(
@@ -174,6 +184,7 @@ export function App() {
   async function loadFile(list: FileList | null) {
     const next = list?.[0]
     if (!next || busyRef.current) return false
+    baselineRef.current = null
     const detected = detectImage(next)
     if (!detected) {
       setFile(null)
@@ -198,6 +209,20 @@ export function App() {
       setBlurStrength(defaultBlur)
       setOutput(suggestedOutput(detected))
       setQuality(92)
+      // De pijldikte, inktkleur en tekst hieronder gelden voor de vólgende
+      // vorm en tellen niet mee voor de vraag bij het sluiten; ze staan er
+      // alleen omdat een Snapshot ze nu eenmaal draagt.
+      baselineRef.current = {
+        edit: neutral(loaded.naturalWidth, loaded.naturalHeight),
+        marks: [],
+        shapes: [],
+        blurStrength: defaultBlur,
+        thickness: defaultThickness,
+        ink: defaultInk,
+        label: 'Tekst',
+        output: suggestedOutput(detected),
+        quality: 92,
+      }
       const extra = list && list.length > 1 ? ' Alleen het eerste bestand wordt gebruikt.' : ''
       setNotice(
         detected === 'gif'
@@ -305,6 +330,7 @@ export function App() {
       }
       const name = outputName(file.name, extension)
       downloadBlob(blob, name)
+      baselineRef.current = stateRef.current
       setNotice({ kind: 'success', text: `${name} opgeslagen.` })
     } catch (cause) {
       setNotice({
@@ -368,12 +394,14 @@ export function App() {
       setNotice({ kind: 'error', text: problem })
       return
     }
+    cancel.begin()
     setBusy(true)
     setNotice(null)
     const results: { name: string; blob: Blob }[] = []
     const failed: string[] = []
     try {
       for (let index = 0; index < batchFiles.length; index += 1) {
+        if (cancel.shouldStop()) break
         const item = batchFiles[index]
         setBatchProgress(`Afbeelding ${index + 1} van ${batchFiles.length}…`)
         if (!detectImage(item)) {
@@ -411,7 +439,7 @@ export function App() {
       downloadBlob(await zipFiles(results), zipName)
       setNotice({
         kind: failed.length ? 'warning' : 'success',
-        text: `${zipName} opgeslagen, met ${results.length} ${results.length === 1 ? 'afbeelding' : 'afbeeldingen'}.${failed.length ? ` Niet gelukt: ${failed.join(', ')}.` : ''}`,
+        text: `${zipName} opgeslagen, met ${results.length} ${results.length === 1 ? 'afbeelding' : 'afbeeldingen'}.${failed.length ? ` Niet gelukt: ${failed.join(', ')}.` : ''}${cancel.shouldStop() ? ' Gestopt; de rest is niet verwerkt.' : ''}`,
       })
       setBatchFiles([])
     } catch (cause) {
@@ -1008,6 +1036,11 @@ export function App() {
                 >
                   Recept toepassen
                 </button>
+                {batchProgress ? (
+                  <button type="button" class="secondary" disabled={cancel.stopping} onClick={cancel.stop}>
+                    {cancel.stopping ? 'Stoppen…' : 'Stop'}
+                  </button>
+                ) : null}
               </div>
               {batchFiles.length > 0 ? (
                 <p class="meta">
@@ -1128,6 +1161,28 @@ type Snapshot = {
   label: string
   output: OutputId
   quality: number
+}
+
+/* Dezelfde stand? Een kleine bewerking verandert een paar getallen; JSON is
+   hier snel genoeg en scheelt een veld voor veld vergelijking die kan
+   vergeten worden als er een instelling bij komt. */
+/* Alleen wat in het opgeslagen bestand terechtkomt telt: de bewerking zelf, de
+   vlakken en vormen (met hun eigen kleur en tekst), de sterkte van het vervagen,
+   het formaat en de kwaliteit. De gekozen pijldikte, inktkleur en tekst voor de
+   volgende vorm veranderen niets aan de foto en horen dus geen waarschuwing bij
+   het sluiten op te leveren. */
+function sameSnapshot(a: Snapshot | null, b: Snapshot | null) {
+  if (a === null || b === null) return false
+  const pick = (snapshot: Snapshot) =>
+    JSON.stringify({
+      edit: snapshot.edit,
+      marks: snapshot.marks,
+      shapes: snapshot.shapes,
+      blurStrength: snapshot.blurStrength,
+      output: snapshot.output,
+      quality: snapshot.quality,
+    })
+  return pick(a) === pick(b)
 }
 
 const drawTools: { id: ShapeKind; label: string }[] = [

@@ -1,3 +1,4 @@
+import { readTextFile } from '@shared/_components'
 import JSZip from 'jszip'
 import mammoth from 'mammoth'
 import { getDocument, VerbosityLevel } from 'pdfjs-dist'
@@ -11,7 +12,10 @@ export async function readDocument(file: File) {
   const kind = detect(file)
   if (!kind) throw new Error(unsupported(file.name))
   if (kind === 'text') {
-    const text = (await file.text()).replace(/^\uFEFF/, '')
+    // Een tekstbestand uit een oude Windows-map of uit Excel is niet altijd
+    // UTF-8. De gedeelde lezer probeert UTF-8 en valt anders terug op
+    // Windows-1252, zodat "Zoë" geen "Zo?" wordt.
+    const text = (await readTextFile(file)).replace(/^\uFEFF/, '')
     assertText(text, `${file.name} heeft geen tekst.`)
     return text
   }

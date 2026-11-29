@@ -3,7 +3,9 @@ import {
   DropZone,
   previewDownload,
   Status,
+  useBatchCancel,
   useModelReady,
+  usePasteFiles,
   type BatchFailure,
   type BatchResult,
   type Notice,
@@ -27,6 +29,8 @@ export function App() {
   const busyRef = useRef(false)
   busyRef.current = busy
   const modelReady = useModelReady(preload)
+  const cancel = useBatchCancel()
+  usePasteFiles((incoming) => loadFile(asFileList(...incoming)))
 
   useEffect(
     () =>
@@ -101,6 +105,7 @@ export function App() {
 
   async function run() {
     if (files.length === 0) return
+    cancel.begin()
     setBusy(true)
     setResults([])
     setFailures([])
@@ -115,6 +120,7 @@ export function App() {
     const nextFailures: BatchFailure[] = []
     try {
       for (const item of files) {
+        if (cancel.shouldStop()) break
         try {
           const blob = await removeBackground(item)
           nextResults.push({ name: pngName(item.name), blob })
@@ -134,15 +140,21 @@ export function App() {
       }
       if (nextResults.length === 0) {
         setPreviewUrl(null)
-        setNotice({ kind: 'error', text: 'Geen foto verwerkt.' })
+        setNotice({
+          kind: cancel.shouldStop() ? 'warning' : 'error',
+          text: cancel.shouldStop() ? 'Gestopt. Geen foto verwerkt.' : 'Geen foto verwerkt.',
+        })
         return
       }
+      const stopped = cancel.shouldStop()
       setNotice({
-        kind: nextFailures.length > 0 ? 'warning' : 'success',
+        kind: nextFailures.length > 0 ? 'warning' : stopped ? 'info' : 'success',
         text: `${nextResults.length} van ${files.length} foto's verwerkt.${
-          nextFailures.length > 0
-            ? ` Niet gelukt: ${nextFailures.map((item) => item.name).join(', ')}.`
-            : ' Bewaar ze los of als één zip.'
+          stopped
+            ? ' Gestopt; de rest is niet verwerkt.'
+            : nextFailures.length > 0
+              ? ` Niet gelukt: ${nextFailures.map((item) => item.name).join(', ')}.`
+              : ' Bewaar ze los of als één zip.'
         }`,
       })
     } finally {
@@ -213,6 +225,8 @@ export function App() {
             failures={failures}
             busy={busy}
             zipName={zipName}
+            onStop={cancel.stop}
+            stopping={cancel.stopping}
             sendLabel="Bewerken"
             onSend={(result) => void editResult(result)}
           />

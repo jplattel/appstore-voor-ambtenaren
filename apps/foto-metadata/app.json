@@ -1,6 +1,6 @@
 {
   "title": "Metadata van foto's",
   "description": "Lees camera, locatie en tekst uit een PNG, JPEG, WebP of GIF, en sla een kopie op zonder die metadata.",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "tags": ["Afbeelding"]
 }

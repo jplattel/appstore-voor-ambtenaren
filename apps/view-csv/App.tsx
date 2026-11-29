@@ -1,4 +1,4 @@
-import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
+import { decodeText, downloadBlob, DropZone, Status, textEncodings, type Notice, type TextEncoding } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { acceptHandoff, openInApp } from '@shared/handoff'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -8,6 +8,7 @@ import {
   columnValues,
   delimiterLabel,
   detectDelimiter,
+  declaredDelimiter,
   matchingRows,
   mergeTables,
   parseTable,
@@ -28,7 +29,7 @@ const example = `naam;straat;plaats;telefoon
 Jan de Vries;Kerkstraat 12;Utrecht;06-12345678
 Marie Bakker;Dam 1;Amsterdam;020-1234567`
 
-type Loaded = { name: string; text: string }
+type Loaded = { name: string; bytes: Uint8Array }
 type Sort = { column: number; direction: 1 | -1 }
 type CsvDelimiter = ';' | ',' | '\t'
 
@@ -50,6 +51,7 @@ export function App() {
   const [picked, setPicked] = useState<number[]>([])
   const [copyText, setCopyText] = useState<string | null>(null)
   const [csvDelimiter, setCsvDelimiter] = useState<CsvDelimiter>(';')
+  const [encoding, setEncoding] = useState<TextEncoding>('auto')
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
   const [pdfBusy, setPdfBusy] = useState(false)
@@ -63,7 +65,8 @@ export function App() {
         const next = parseTable(example, true, ';')
         const phone = next.header.findIndex((name) => name.toLowerCase() === 'telefoon')
         setFileName('adressen.csv')
-        setFiles([{ name: 'adressen.csv', text: example }])
+        setFiles([{ name: 'adressen.csv', bytes: new TextEncoder().encode(example) }])
+        setEncoding('auto')
         setDelimiter(';')
         setHeader(true)
         setIncluded(next.header.map((_, index) => index !== phone))
@@ -89,12 +92,19 @@ export function App() {
     [],
   )
 
-  /* Elk bestand houdt zijn eigen tekst. De tabel ontstaat pas bij het tekenen,
-     zodat een andere scheiding of kop meteen alle bestanden opnieuw leest. */
+  /* Elk bestand houdt zijn eigen bytes. De tabel ontstaat pas bij het tekenen,
+     zodat een andere scheiding, kop of tekenset meteen alle bestanden opnieuw
+     leest. De bytes blijven bewaard zodat een verkeerd geraden tekenset met één
+     keuze te herstellen is, zonder het bestand opnieuw te kiezen. */
   const merged = useMemo(() => {
     if (files.length === 0) return null
-    return mergeTables(files.map((file) => ({ name: file.name, table: parseTable(file.text, header, delimiter) })))
-  }, [files, header, delimiter])
+    return mergeTables(
+      files.map((file) => ({
+        name: file.name,
+        table: parseTable(decodeText(file.bytes, encoding), header, delimiter),
+      })),
+    )
+  }, [files, header, delimiter, encoding])
   const table = merged?.table ?? null
   const pickedSet = useMemo(() => new Set(picked), [picked])
 
@@ -108,15 +118,19 @@ export function App() {
         rejected.push(file.name)
         continue
       }
-      accepted.push({ name: file.name, text: await file.text() })
+      accepted.push({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) })
     }
     if (accepted.length === 0) {
       setNotice({ kind: 'error', text: `${incoming[0].name} is geen CSV.` })
       return
     }
-    const nextDelimiter = detectDelimiter(accepted[0].text)
+    const firstText = decodeText(accepted[0].bytes, encoding)
+    const nextDelimiter = declaredDelimiter(firstText) ?? detectDelimiter(firstText)
     const next = mergeTables(
-      accepted.map((file) => ({ name: file.name, table: parseTable(file.text, true, nextDelimiter) })),
+      accepted.map((file) => ({
+        name: file.name,
+        table: parseTable(decodeText(file.bytes, encoding), true, nextDelimiter),
+      })),
     )
     if (!next || next.table.rows.length === 0) {
       setNotice({ kind: 'error', text: `${accepted[0].name} heeft geen rijen.` })
@@ -124,6 +138,7 @@ export function App() {
     }
     setFileName(accepted[0].name)
     setFiles(accepted)
+    setEncoding('auto')
     setDelimiter(nextDelimiter)
     setHeader(true)
     setSort(null)
@@ -155,15 +170,48 @@ export function App() {
 
   function changeDelimiter(value: Delimiter) {
     if (files.length === 0) return
-    const next = mergeTables(files.map((file) => ({ name: file.name, table: parseTable(file.text, header, value) })))
+    const next = mergeTables(
+      files.map((file) => ({
+        name: file.name,
+        table: parseTable(decodeText(file.bytes, encoding), header, value),
+      })),
+    )
     if (!next) return
     setDelimiter(value)
     resetSelection(next.table)
   }
 
+  function changeEncoding(value: TextEncoding) {
+    if (files.length === 0) {
+      setEncoding(value)
+      return
+    }
+    const next = mergeTables(
+      files.map((file) => ({
+        name: file.name,
+        table: parseTable(decodeText(file.bytes, value), header, delimiter),
+      })),
+    )
+    setEncoding(value)
+    if (!next) return
+    resetSelection(next.table)
+    setNotice({
+      kind: 'info',
+      text:
+        value === 'auto'
+          ? 'Elk bestand is opnieuw gelezen: UTF-8 als dat lukt, anders Windows-1252.'
+          : `Elk bestand is opnieuw gelezen als ${textEncodings.find((item) => item.value === value)?.label ?? value}.`,
+    })
+  }
+
   function changeHeader(value: boolean) {
     if (files.length === 0) return
-    const next = mergeTables(files.map((file) => ({ name: file.name, table: parseTable(file.text, value, delimiter) })))
+    const next = mergeTables(
+      files.map((file) => ({
+        name: file.name,
+        table: parseTable(decodeText(file.bytes, encoding), value, delimiter),
+      })),
+    )
     if (!next) return
     setHeader(value)
     resetSelection(next.table)
@@ -443,6 +491,19 @@ export function App() {
             <label class="choice">
               <input type="checkbox" checked={header} onChange={(event) => changeHeader(event.currentTarget.checked)} />
               Eerste rij is de kop
+            </label>
+            <label class="choice">
+              Tekenset
+              <select
+                value={encoding}
+                onChange={(event) => changeEncoding(event.currentTarget.value as TextEncoding)}
+              >
+                {textEncodings.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
           <div class="columns">

@@ -1,5 +1,5 @@
-import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, type Notice } from '@shared/_components'
-import { setExampleFiller } from '@shared/exampleFill'
+import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, usePasteFiles, useUnsavedGuard, type Notice } from '@shared/_components'
+import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { acceptHandoff, openInApp } from '@shared/handoff'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -31,6 +31,7 @@ export function App() {
   const [color, setColor] = useState<string>(penColors[0].value)
   const [widthIndex, setWidthIndex] = useState(1)
   const [strokes, setStrokes] = useState<Stroke[]>([])
+  const [dirty, setDirty] = useState(false)
   const [past, setPast] = useState<Stroke[][]>([])
   const [future, setFuture] = useState<Stroke[][]>([])
   const [docReady, setDocReady] = useState(false)
@@ -185,6 +186,7 @@ export function App() {
     setStrokes(next)
     setPast(history)
     setFuture(upcoming)
+    setDirty(true)
     paint()
   }
 
@@ -311,6 +313,7 @@ export function App() {
       setStrokes(next)
       setPast([])
       setFuture([])
+      setDirty(false)
       setBytes(loaded.bytes)
       setFileName(file.name)
       setPageCount(loaded.pages)
@@ -336,6 +339,12 @@ export function App() {
     const extra = pdfs.length > 1 ? 'Alleen de eerste PDF is geopend.' : undefined
     void openFile(pdfs[0], undefined, extra)
   }
+
+  // Je tekeningen zijn weg bij een herlaadbeurt; vraag eerst of dat de bedoeling is.
+  useUnsavedGuard(strokes.length > 0 && dirty)
+  usePasteFiles((files) => {
+    if (files.length > 0) openList(asFileList(...files))
+  })
 
   /* Een andere app kan deze openen en de PDF meteen meegeven. */
   useEffect(() => acceptHandoff((files) => {
@@ -376,6 +385,7 @@ export function App() {
       const stamped = await burnStrokes(bytes, strokesRef.current)
       const name = pdfName(fileName)
       downloadBlob(new Blob([new Uint8Array(stamped)], { type: 'application/pdf' }), name)
+      setDirty(false)
       setNotice({ kind: 'success', text: `${name} opgeslagen.` })
     } catch (cause) {
       setNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Kon de PDF niet opslaan.' })

@@ -1,4 +1,4 @@
-import { downloadBlob, DropZone, FileButton, Sidebar, SidebarSection, Status, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, FileButton, Sidebar, SidebarSection, Status, usePasteFiles, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
 import { acceptHandoff, openInApp } from '@shared/handoff'
 import { samplePdf } from '@shared/samplePdf'
@@ -79,6 +79,11 @@ export function App() {
     const file = [...(list ?? [])][0]
     if (file) void openFile(file)
   }
+
+  usePasteFiles((files) => {
+    const [first] = files
+    if (first) void openFile(first)
+  })
 
   /* Een andere app kan deze openen en de PDF meteen meegeven. */
   useEffect(() => acceptHandoff((files) => {

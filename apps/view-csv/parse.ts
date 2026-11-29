@@ -17,7 +17,7 @@ export function delimiterLabel(delimiter: Delimiter) {
 }
 
 export function parseTable(text: string, header: boolean, delimiter = detectDelimiter(text)): Table {
-  const grid = parseCsv(text.replace(/^\uFEFF/, ''), delimiter)
+  const grid = parseCsv(stripSepLine(text).replace(/^\uFEFF/, ''), delimiter)
   if (grid.length === 0) return { delimiter, header: [], rows: [] }
   const width = Math.max(...grid.map((row) => row.length))
   const padded = grid.map((row) => {
@@ -36,7 +36,7 @@ export function parseTable(text: string, header: boolean, delimiter = detectDeli
 }
 
 export function detectDelimiter(text: string): Delimiter {
-  const sample = text.replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0] ?? ''
+  const sample = stripSepLine(text).replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0] ?? ''
   const counts: Record<Delimiter, number> = { ',': 0, ';': 0, '\t': 0 }
   let quoted = false
   for (let index = 0; index < sample.length; index += 1) {
@@ -50,6 +50,19 @@ export function detectDelimiter(text: string): Delimiter {
   }
   const order: Delimiter[] = [';', '\t', ',']
   return order.sort((left, right) => counts[right] - counts[left])[0]
+}
+
+/* Excel schrijft bij een Nederlandse export soms `sep=;` als eerste regel. Die
+   regel is een aanwijzing voor de lezer, geen rij met gegevens, en hoort dus
+   niet in de tabel te belanden. */
+export function stripSepLine(text: string): string {
+  return text.replace(/^\uFEFF?sep=[,;\t]\r?\n/i, '')
+}
+
+/** De scheiding die het bestand zelf noemt in een `sep=`-regel, als die er is. */
+export function declaredDelimiter(text: string): Delimiter | null {
+  const match = /^\uFEFF?sep=([,;\t])\r?\n/i.exec(text)
+  return match ? (match[1] as Delimiter) : null
 }
 
 export function normalizeForSearch(value: string) {

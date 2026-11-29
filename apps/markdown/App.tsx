@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, Status, useUnsavedGuard, type Notice } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
 import { openInApp } from '@shared/handoff'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -49,6 +49,7 @@ export function App() {
   draftRef.current = draft
   modeRef.current = mode
   dirtyRef.current = dirty
+  useUnsavedGuard(dirty)
   pendingRef.current = pending
   busyRef.current = busy
   images.current = (src) => {

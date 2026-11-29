@@ -1,4 +1,4 @@
-import { downloadBlob, DropZone, Status, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, Status, useBatchCancel, usePasteFiles, type Notice } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { openInApp } from '@shared/handoff'
 import { Fragment } from 'preact'
@@ -46,8 +46,11 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<Conversion | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
+  const [progress, setProgress] = useState('')
   const busyRef = useRef(false)
   busyRef.current = busy
+  const cancel = useBatchCancel()
+  usePasteFiles((files) => loadFiles(asFileList(...files)))
 
   useEffect(() => {
     const load = (kind: InputKind, output: OutputId) => {
@@ -111,6 +114,7 @@ export function App() {
     if (items.length === 0 || !selected) return
     if (busyRef.current) return
     const format = selected
+    cancel.begin()
     busyRef.current = true
     setBusy(true)
     setNotice(null)
@@ -118,7 +122,9 @@ export function App() {
     try {
       const used = new Set<string>()
       const converted: ConvertedItem[] = []
-      for (const item of items) {
+      for (const [index, item] of items.entries()) {
+        if (cancel.shouldStop()) break
+        setProgress(`Bestand ${index + 1} van ${items.length}…`)
         try {
           const outcome = await convertDocument(item.file, item.kind, format.id)
           converted.push({
@@ -132,11 +138,23 @@ export function App() {
           throw new Error(`${item.file.name}: ${message}`)
         }
       }
+      if (converted.length === 0) {
+        setNotice(cancel.shouldStop() ? { kind: 'info', text: 'Gestopt. Geen document omgezet.' } : null)
+        return
+      }
       setResult({ items: converted, zip: converted.length > 1 ? await zipFiles(converted) : null })
+      if (cancel.shouldStop()) {
+        setNotice({
+          kind: 'info',
+          text: `Gestopt na ${converted.length} van ${items.length} bestanden. Wat klaar is, staat klaar om te bewaren.`,
+        })
+        return
+      }
       setNotice(skipped ? { kind: 'warning', text: skipped } : null)
     } catch (cause) {
       setNotice(noticeFor('error', cause instanceof Error ? cause.message : 'Kon het document niet omzetten.'))
     } finally {
+      setProgress('')
       busyRef.current = false
       setBusy(false)
     }
@@ -293,7 +311,17 @@ export function App() {
               <button type="button" disabled={busy} onClick={() => void convert()}>
                 {busy ? 'Omzetten…' : result ? 'Opnieuw omzetten' : 'Omzetten'}
               </button>
+              {progress ? (
+                <button type="button" class="secondary" disabled={cancel.stopping} onClick={cancel.stop}>
+                  {cancel.stopping ? 'Stoppen…' : 'Stop'}
+                </button>
+              ) : null}
             </p>
+            {progress ? (
+              <p class="meta" aria-live="polite">
+                {progress}
+              </p>
+            ) : null}
           </>
         ) : null}
       </section>
