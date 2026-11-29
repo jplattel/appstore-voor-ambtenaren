@@ -1,6 +1,6 @@
 {
   "title": "Grafieken uit Excel",
   "description": "Haal de grafieken uit een Excel-werkmap en sla ze op als PNG of SVG.",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "tags": ["Document", "Afbeelding", "Omzetten"]
 }

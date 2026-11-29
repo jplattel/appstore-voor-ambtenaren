@@ -1,6 +1,6 @@
 {
   "title": "QR-code maken",
   "description": "Maak een QR-code van een tekst, een adres of een wifi-netwerk en sla die op als PNG.",
-  "version": "2.4.2",
+  "version": "2.4.3",
   "tags": ["Afbeelding"]
 }

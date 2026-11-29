@@ -4,7 +4,7 @@ import { AppSettings, SettingsInfo } from '@shared/AppSettings'
 import { BrandHeader } from '@shared/BrandHeader'
 import { setExampleFiller } from '@shared/exampleFill'
 import { Help } from '@shared/Help'
-import { ShortcutList } from '@shared/Shortcuts'
+import { ShortcutList, Shortcuts } from '@shared/Shortcuts'
 import { StoreFooter } from '@shared/StoreFooter'
 import { ThemeSwitch } from '@shared/ThemeSwitch'
 import { useEffect } from 'preact/hooks'
@@ -93,6 +93,21 @@ export function StyleGuide() {
                   { keys: ['Esc'], text: 'Sluit een venster of paneel' },
                 ]}
               />
+            </div>
+            <p class="meta">
+              Een app met eigen toetsen zet er een vraagteken bij, in dezelfde pil als het tandwiel. Hier staat die
+              pil los, zonder vaste plek in de hoek. Klikken opent dezelfde lijst.
+            </p>
+            <div class="corner-demo">
+              <div class="corner-actions">
+                <Shortcuts
+                  extra={[
+                    { keys: ['Ctrl', 'Z'], text: 'Een stap terug' },
+                    { keys: ['Ctrl', 'Shift', 'Z'], text: 'Een stap vooruit' },
+                  ]}
+                />
+                <AppSettings />
+              </div>
             </div>
           </section>
 

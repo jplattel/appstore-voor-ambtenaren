@@ -54,6 +54,15 @@
   margin-bottom: 0.75rem;
 }
 
+/* De pil met het vraagteken en het tandwiel hoort rechtsonder in het scherm; in
+   de galerij staat hij in de rij, zodat hij niet over de rest van de pagina
+   hangt. `inline-flex` houdt hem zo breed als zijn twee knoppen, net als in de
+   hoek, waar `position: fixed` hem krimpt. */
+.corner-demo .corner-actions {
+  position: static;
+  display: inline-flex;
+}
+
 /* De ring die :focus-visible op elk onderdeel zet, hier vast aan zodat hij in
    de galerij te zien is zonder met Tab te werken. */
 .focus-demo {

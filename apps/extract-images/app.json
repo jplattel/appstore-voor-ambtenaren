@@ -1,6 +1,6 @@
 {
   "title": "Afbeeldingen extraheren",
   "description": "Haal de afbeeldingen uit een PDF, Word- of PowerPoint-bestand, bekijk ze en sla ze op.",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "tags": ["Document", "Afbeelding"]
 }
