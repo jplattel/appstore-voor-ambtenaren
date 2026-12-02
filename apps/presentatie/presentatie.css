@@ -1,0 +1,263 @@
+/* Het werkvlak van de presentatie: eerst het voorbeeld, daaronder de bron.
+   Beide panelen staan in de brede kolom; de bediening staat in de zijbalk. */
+
+.deck-app {
+  display: grid;
+  gap: 1rem;
+}
+
+.deck-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+
+.deck-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.deck-head .meta {
+  margin: 0;
+}
+
+.deck-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.deck-nav button {
+  padding: 0.35rem 0.8rem;
+}
+
+.deck-arrow {
+  min-width: 2.4rem;
+  padding-right: 0;
+  padding-left: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.deck-count {
+  margin: 0.5rem 0 0.7rem;
+}
+
+.deck-empty {
+  margin: 0;
+  padding: 3rem 1rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.5rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Het vel van een dia houdt zijn eigen vlak en letters: het is een voorbeeld
+   van papier, net als een pagina in de PDF-apps. De rand eromheen maakt het
+   witte vel zichtbaar tegen het witte paneel. */
+.slide-frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--paper);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 14%);
+}
+
+.slide-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+}
+
+.slide-sheet {
+  position: relative;
+  box-sizing: border-box;
+  width: 960px;
+  height: 540px;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.slide-rect {
+  position: absolute;
+}
+
+.slide-image {
+  position: absolute;
+  display: block;
+  object-position: center;
+}
+
+.deck-image-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.deck-image-list li {
+  margin: 2px 0;
+}
+
+.slide-text {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.slide-paragraph {
+  display: flex;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.slide-marker {
+  flex: 0 0 auto;
+}
+
+.slide-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.slide-inline-code {
+  padding: 0 0.2em;
+  border-radius: 0.2em;
+}
+
+.deck-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.75rem;
+}
+
+.deck-thumb {
+  display: block;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 0.5rem;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.deck-thumb:hover {
+  background: var(--info-bg);
+}
+
+.deck-thumb:hover .slide-frame,
+.deck-thumb.is-current .slide-frame {
+  border-color: var(--accent);
+}
+
+.deck-thumb.is-current {
+  border-color: var(--accent);
+}
+
+.deck-thumb-sheet {
+  display: block;
+}
+
+.deck-thumb-number {
+  display: block;
+  padding: 0.2rem 0.2rem 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.deck-source {
+  min-height: 22rem;
+  margin: 0.75rem 0 0;
+  font-family: ui-monospace, "SFMono-Regular", monospace;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  tab-size: 2;
+  resize: vertical;
+}
+
+.deck-hint {
+  margin-bottom: 0;
+}
+
+.deck-field-label {
+  margin: 0.9rem 0 0.4rem;
+  font-weight: 600;
+}
+
+.deck-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.deck-swatch {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 2px solid var(--panel);
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+
+.deck-swatch.is-current {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.deck-check {
+  margin-top: 1rem;
+}
+
+.deck-check input {
+  width: auto;
+}
+
+.deck-check,
+.deck-warnings {
+  font-weight: 400;
+}
+
+/* De knop voor de Markdown-bron staat op een eigen regel onder de twee
+   bestandsknoppen, zodat hij niet als derde in de rij wordt gepropt. */
+.deck-wide {
+  width: 100%;
+  margin-top: 0.6rem;
+}
+
+.deck-warnings {
+  margin: 0.5rem 0 0.75rem;
+  padding-left: 1.1rem;
+  color: var(--warning);
+  font-size: 0.9rem;
+}
+
+.deck-warnings li + li {
+  margin-top: 0.3rem;
+}
+
+.deck-app button:disabled,
+.deck-app button:disabled:hover {
+  opacity: 0.5;
+  background: var(--accent);
+  cursor: default;
+}
+
+.deck-app button.secondary:disabled,
+.deck-app button.secondary:disabled:hover {
+  background: var(--secondary);
+}
+
+@media (max-width: 48rem) {
+  .deck-source {
+    min-height: 16rem;
+  }
+}
