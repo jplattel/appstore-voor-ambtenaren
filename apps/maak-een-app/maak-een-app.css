@@ -1,0 +1,220 @@
+/* Alle kleuren komen uit de variabelen van de store, zodat de gids meteen
+   meedoet met het lichte en het donkere thema. */
+
+.guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+/* Een blok met een lange regel, zoals een commando, heeft een grote
+   min-content-breedte. Zonder deze regel duwt dat de hele kolom breder dan het
+   scherm; met de regel scrollt alleen het blok zelf. */
+.guide .stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* De stappen bovenaan zijn de inhoudsopgave en de navigatie in één. Ze wijken
+   af van een gewone knop, want het zijn geen acties maar plekken. */
+.guide-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button.guide-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.8rem 0.4rem 0.45rem;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--panel);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+button.guide-step:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: var(--panel);
+}
+
+button.guide-step[aria-current='step'] {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+button.guide-step[aria-current='step']:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.guide-step-number {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--paper);
+  font-size: 0.8rem;
+}
+
+button.guide-step[aria-current='step'] .guide-step-number {
+  color: var(--accent);
+  background: var(--accent-ink);
+}
+
+.guide h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.guide h2.guide-good {
+  color: var(--success);
+}
+
+.guide h2.guide-bad {
+  color: var(--error);
+}
+
+.guide ul,
+.guide ol {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.guide li + li {
+  margin-top: 0.35rem;
+}
+
+.guide-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.guide-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.guide-list > div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.guide-list dt {
+  font-weight: 600;
+}
+
+.guide-list dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Een blok met commando's of een bestandsvoorbeeld. De achtergrond is het
+   papier en niet het paneel, zodat het blok in een paneel blijft opvallen. */
+.guide-code {
+  margin: 0.75rem 0;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  font-family: ui-monospace, 'SFMono-Regular', monospace;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  overflow-x: auto;
+  tab-size: 2;
+}
+
+.guide-code code {
+  font-size: inherit;
+}
+
+.guide-prompt {
+  margin-top: 0.5rem;
+  font-family: ui-monospace, 'SFMono-Regular', monospace;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.guide-progress-text {
+  margin: 0.75rem 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.guide-progress {
+  width: 100%;
+  height: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+  appearance: none;
+}
+
+.guide-progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.guide-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.guide-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.guide-checklist {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-checklist label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+/* De algemene regel maakt elk veld zo breed als het paneel; een vinkje hoort
+   klein te blijven. */
+.guide-checklist input[type='checkbox'] {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0.2rem 0 0;
+  accent-color: var(--accent);
+}
+
+.guide-next {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 36rem) {
+  button.guide-step {
+    font-size: 0.85rem;
+  }
+
+  .guide-next .button {
+    flex: 1;
+    text-align: center;
+  }
+}
