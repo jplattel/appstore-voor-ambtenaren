@@ -1,7 +1,8 @@
 import { PDFDocument } from 'pdf-lib'
-import { getDocument, VerbosityLevel, type PageViewport } from 'pdfjs-dist'
+import { getDocument, OPS, VerbosityLevel } from 'pdfjs-dist'
 import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs'
-import { cover, type Range } from './paint'
+import { type Range } from './paint'
+import { checkedRanges, textUnits, trackGlyphs, unsafePdf, verifyBlack, type PixelRect, type TextRun } from './pdf-glyphs'
 
 globalThis.pdfjsWorker = { WorkerMessageHandler }
 
@@ -16,19 +17,7 @@ type PdfText = {
   hasEOL: boolean
 }
 
-export type PdfRun = {
-  page: number
-  start: number
-  end: number
-  text: string
-  dir: string
-  x: number
-  y: number
-  advX: number
-  advY: number
-  upX: number
-  upY: number
-}
+export type PdfRun = TextRun & { page: number }
 
 export type PdfSource = {
   bytes: Uint8Array
@@ -36,6 +25,9 @@ export type PdfSource = {
   runs: PdfRun[]
   pages: number
 }
+
+type PageCheck = { marks: PixelRect[]; scale: number; pixelWidth: number; pixelHeight: number }
+export type PdfPreview = { page: number; image: string }
 
 export async function loadPdf(bytes: Uint8Array): Promise<PdfSource> {
   const task = openPdf(bytes)
@@ -64,38 +56,33 @@ export async function loadPdf(bytes: Uint8Array): Promise<PdfSource> {
 }
 
 export async function redactPdf(source: PdfSource, ranges: readonly Range[], onPage?: (page: number, pages: number) => void) {
-  const boxes = boxesByPage(source.runs, ranges)
-  const task = openPdf(source.bytes)
+  const merged = checkedRanges(source.text, ranges)
+  const current = await loadPdf(source.bytes)
+  if (current.text !== source.text || current.pages !== source.pages) unsafePdf()
+  const task = openPdf(current.bytes)
   try {
     const pdf = await task.promise
-    let original: PDFDocument | null = null
-    try {
-      original = await PDFDocument.load(source.bytes.slice())
-    } catch {
-      original = null
-    }
     const out = await PDFDocument.create()
-    for (let index = 0; index < source.pages; index += 1) {
-      onPage?.(index + 1, source.pages)
-      const marks = boxes.get(index) ?? []
-      if (marks.length === 0 && original) {
-        try {
-          const [page] = await out.copyPages(original, [index])
-          out.addPage(page)
-          continue
-        } catch {
-          original = null
-        }
-      }
-      const image = await paintPage(pdf, index, marks)
+    const checks: PageCheck[] = []
+    for (let index = 0; index < current.pages; index += 1) {
+      onPage?.(index + 1, current.pages)
+      const runs = current.runs.filter((run) => run.page === index)
+      const marked = runs.some((run) => merged.some((range) => range.start < run.end && range.end > run.start && /\S/u.test(run.text.slice(Math.max(0, range.start - run.start), Math.min(run.text.length, range.end - run.start)))))
+      const image = await paintPage(pdf, index, marked ? textUnits(runs, merged) : null)
+      checks.push(image.check)
+      // Do not copy any original PDF pages or their resources, even on an
+      // unmarked page: resources can be shared with a marked page.
       const embedded = await out.embedPng(image.bytes)
       const page = out.addPage([image.width, image.height])
       page.drawImage(embedded, { x: 0, y: 0, width: image.width, height: image.height })
     }
-    return out.save()
+    if (!checks.some((check) => check.marks.length)) unsafePdf()
+    const bytes = await out.save()
+    const previews = await verifyExport(bytes, checks)
+    return { bytes, previews }
   } catch (cause) {
     if (cause instanceof Error && cause.name === 'ReadError') throw cause
-    throw new Error('Kon de PDF niet gelakt opslaan.')
+    throw new Error('Kon de PDF niet betrouwbaar gelakt opslaan. Er is geen bestand opgeslagen.')
   } finally {
     await task.destroy().catch(() => undefined)
   }
@@ -107,7 +94,8 @@ function openPdf(bytes: Uint8Array) {
     useWorkerFetch: false,
     useWasm: false,
     disableWorkerRendering: true,
-    disableFontFace: true,
+    // The glyph tracker only accepts the actual fillText render path.
+    disableFontFace: false,
     isOffscreenCanvasSupported: false,
     verbosity: VerbosityLevel.ERRORS,
   })
@@ -120,34 +108,20 @@ function readPage(items: readonly unknown[], page: number, base: number) {
   for (const item of items) {
     if (!isText(item)) continue
     if (item.str) {
-      const placed = measure(item)
-      if (previous && placed && gap(previous, item, placed.originX, placed.originY)) text += ' '
+      const matrix = numbers(item)
+      if (previous && matrix && gap(previous, item, matrix[4], matrix[5])) text += ' '
       const start = base + text.length
       text += item.str
-      if (placed) {
-        runs.push({
-          page,
-          start,
-          end: base + text.length,
-          text: item.str,
-          dir: item.dir,
-          x: placed.x,
-          y: placed.y,
-          advX: placed.advX,
-          advY: placed.advY,
-          upX: placed.upX,
-          upY: placed.upY,
-        })
-      }
-      const matrix = numbers(item)
+      // Keep every text item, even if it lacks reliable geometry.
+      runs.push({ page, start, end: base + text.length, text: item.str, dir: item.dir })
       previous = matrix
         ? {
             x: matrix[4],
             y: matrix[5],
             width: item.width,
-            height: placed?.height ?? item.height,
+            height: Math.hypot(matrix[2], matrix[3]) || item.height || Math.hypot(matrix[0], matrix[1]) || 12,
             text: item.str,
-            upright: placed?.upright ?? false,
+            upright: Math.abs(Math.atan2(matrix[1], matrix[0] || 1)) < 0.25,
           }
         : null
     }
@@ -161,33 +135,6 @@ function readPage(items: readonly unknown[], page: number, base: number) {
 
 function isText(item: unknown): item is PdfText {
   return typeof item === 'object' && item !== null && 'str' in item && typeof item.str === 'string'
-}
-
-function measure(item: PdfText) {
-  const matrix = numbers(item)
-  if (!matrix) return null
-  const [a, b, c, d, e, f] = matrix
-  const fontHeight = Math.hypot(c, d) || item.height || Math.hypot(a, b) || 12
-  const advance = Math.hypot(a, b)
-  const dirX = advance > 0.01 ? a / advance : 1
-  const dirY = advance > 0.01 ? b / advance : 0
-  const rise = Math.hypot(c, d)
-  const upX = rise > 0.01 ? c / rise : -dirY
-  const upY = rise > 0.01 ? d / rise : dirX
-  const descent = fontHeight * 0.28
-  const height = fontHeight * 1.2
-  return {
-    originX: e,
-    originY: f,
-    x: e - upX * descent,
-    y: f - upY * descent,
-    advX: dirX * Math.max(item.width, 0),
-    advY: dirY * Math.max(item.width, 0),
-    upX: upX * height,
-    upY: upY * height,
-    height: fontHeight,
-    upright: Math.abs(Math.atan2(b, a || 1)) < 0.25,
-  }
 }
 
 function gap(
@@ -210,100 +157,80 @@ function numbers(item: PdfText) {
   return matrix as [number, number, number, number, number, number]
 }
 
-type Mark = { x: number; y: number; w: number; h: number }
+type Pdf = Awaited<ReturnType<typeof openPdf>['promise']>
 
-function boxesByPage(runs: readonly PdfRun[], ranges: readonly Range[]) {
-  const boxes = new Map<number, Mark[]>()
-  for (const run of runs) {
-    for (const range of cover(ranges)) {
-      if (range.end <= run.start || range.start >= run.end) continue
-      const localStart = Math.max(range.start, run.start) - run.start
-      const localEnd = Math.min(range.end, run.end) - run.start
-      const span = fraction(run.text, localStart, localEnd)
-      const from = run.dir === 'rtl' && run.advX >= 0 ? 1 - span.to : span.from
-      const to = run.dir === 'rtl' && run.advX >= 0 ? 1 - span.from : span.to
-      const mark = bounds(run, from, to)
-      if (mark.w < 0.4 && mark.h < 0.4) continue
-      const list = boxes.get(run.page) ?? []
-      list.push(mark)
-      boxes.set(run.page, list)
-    }
-  }
-  return boxes
+function pageCanvas(width: number, height: number) {
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.ceil(width))
+  canvas.height = Math.max(1, Math.ceil(height))
+  const context = canvas.getContext('2d', { willReadFrequently: true, alpha: false })
+  if (!context) fail('Kon de pagina niet vastleggen.')
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  return { canvas, context }
 }
 
-function fraction(text: string, start: number, end: number) {
-  let total = 0
-  let before = 0
-  let inside = 0
-  for (let index = 0; index < text.length; index += 1) {
-    const weight = weightOf(text.charCodeAt(index))
-    total += weight
-    if (index < start) before += weight
-    else if (index < end) inside += weight
-  }
-  if (total <= 0) return { from: 0, to: 1 }
-  const slack = 0.55 / text.length
-  return {
-    from: Math.max(0, before / total - slack),
-    to: Math.min(1, (before + inside) / total + slack),
-  }
-}
-
-function weightOf(code: number) {
-  if (code === 32 || code === 9) return 0.33
-  if (code >= 48 && code <= 57) return 0.56
-  if ('iIjltfr'.includes(String.fromCharCode(code))) return 0.32
-  if ('mwMW@'.includes(String.fromCharCode(code))) return 0.9
-  if (code >= 65 && code <= 90) return 0.72
-  return 0.56
-}
-
-function bounds(run: PdfRun, from: number, to: number) {
-  const pad = 1.4
-  const x = run.x + run.advX * from
-  const y = run.y + run.advY * from
-  const advX = run.advX * (to - from)
-  const advY = run.advY * (to - from)
-  const xs = [x, x + advX, x + run.upX, x + advX + run.upX]
-  const ys = [y, y + advY, y + run.upY, y + advY + run.upY]
-  const minX = Math.min(...xs) - pad
-  const maxX = Math.max(...xs) + pad
-  const minY = Math.min(...ys) - pad
-  const maxY = Math.max(...ys) + pad
-  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
-}
-
-async function paintPage(pdf: Awaited<ReturnType<typeof openPdf>['promise']>, index: number, marks: readonly { x: number; y: number; w: number; h: number }[]) {
+async function paintPage(pdf: Pdf, index: number, units: ReturnType<typeof textUnits> | null) {
   const page = await pdf.getPage(index + 1)
   const base = page.getViewport({ scale: 1 })
   const scale = Math.min(2, Math.sqrt(2_400_000 / Math.max(base.width * base.height, 1)))
   const viewport = page.getViewport({ scale })
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.floor(viewport.width))
-  canvas.height = Math.max(1, Math.floor(viewport.height))
-  const context = canvas.getContext('2d')
-  if (!context) fail('Kon de pagina niet vastleggen.')
-  context.fillStyle = '#ffffff'
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  await page.render({ canvas, canvasContext: context, viewport, annotationMode: 0 }).promise
-  context.fillStyle = '#000000'
-  for (const mark of marks) {
-    const rect = viewportRect(viewport, mark)
-    context.fillRect(rect.x, rect.y, rect.w, rect.h)
+  const { canvas, context } = pageCanvas(viewport.width, viewport.height)
+  const tracker = units ? trackGlyphs(context, units, OPS.showText, OPS.setTextRenderingMode) : null
+  let marks: PixelRect[] = []
+  try {
+    await page.render({ canvas, canvasContext: context, viewport, annotationMode: 0, operationsFilter: tracker?.observe }).promise
+    if (tracker) marks = tracker.finish()
+    tracker?.dispose()
+    context.setTransform(1, 0, 0, 1, 0, 0)
+    context.globalAlpha = 1
+    context.globalCompositeOperation = 'source-over'
+    context.filter = 'none'
+    context.shadowBlur = 0
+    context.fillStyle = '#000000'
+    for (const rect of marks) context.fillRect(rect.x, rect.y, rect.w, rect.h)
+    verifyBlack(context, marks)
+    const bytes = await canvasPng(canvas)
+    return { bytes, width: base.width, height: base.height, check: { marks, scale, pixelWidth: canvas.width, pixelHeight: canvas.height } }
+  } finally {
+    tracker?.dispose()
+    canvas.width = 0
+    canvas.height = 0
   }
-  const bytes = await canvasPng(canvas)
-  canvas.width = 0
-  canvas.height = 0
-  return { bytes, width: base.width, height: base.height }
 }
 
-function viewportRect(viewport: PageViewport, mark: { x: number; y: number; w: number; h: number }) {
-  const [x1, y1] = viewport.convertToViewportPoint(mark.x, mark.y) as number[]
-  const [x2, y2] = viewport.convertToViewportPoint(mark.x + mark.w, mark.y + mark.h) as number[]
-  const left = Math.min(x1, x2)
-  const top = Math.min(y1, y2)
-  return { x: left, y: top, w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) }
+/** Inspect the bytes that will actually be downloaded, not the text preview. */
+async function verifyExport(bytes: Uint8Array, checks: readonly PageCheck[]) {
+  const task = openPdf(bytes)
+  const previews: PdfPreview[] = []
+  try {
+    const pdf = await task.promise
+    const attachments = await pdf.getAttachments()
+    if (pdf.numPages !== checks.length || (attachments && Object.keys(attachments).length)) unsafePdf()
+    for (let index = 0; index < checks.length; index++) {
+      const page = await pdf.getPage(index + 1)
+      const check = checks[index]
+      const content = await page.getTextContent()
+      if (content.items.some((item) => isText(item) && item.str.trim())) unsafePdf()
+      if (!check.marks.length) continue
+      const viewport = page.getViewport({ scale: check.scale })
+      const { canvas, context } = pageCanvas(viewport.width, viewport.height)
+      try {
+        if (canvas.width !== check.pixelWidth || canvas.height !== check.pixelHeight) unsafePdf()
+        await page.render({ canvas, canvasContext: context, viewport, annotationMode: 0 }).promise
+        // The PNG is scaled to the original page dimensions. One pixel at
+        // the edge may interpolate; its interior must still be opaque black.
+        verifyBlack(context, check.marks, 1)
+        previews.push({ page: index + 1, image: canvas.toDataURL('image/png') })
+      } finally {
+        canvas.width = 0
+        canvas.height = 0
+      }
+    }
+    return previews
+  } finally {
+    await task.destroy().catch(() => undefined)
+  }
 }
 
 function canvasPng(canvas: HTMLCanvasElement) {

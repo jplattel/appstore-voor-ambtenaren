@@ -9,7 +9,7 @@ import { redactDocx } from './docx'
 import { exampleDocx, examplePdf } from './example'
 import { rangesOf, summarize, type GroupId, type GroupSummary } from './findings'
 import { cover, paint, type Range } from './paint'
-import { redactPdf } from './pdf'
+import { redactPdf, type PdfPreview } from './pdf'
 import { readSource, type LoadedFile } from './read'
 import './lak.css'
 
@@ -42,6 +42,7 @@ export function App() {
   const [manual, setManual] = useState<Range[]>([])
   const [applied, setApplied] = useState<Range[]>([])
   const [output, setOutput] = useState('')
+  const [pendingPdf, setPendingPdf] = useState<{ bytes: Uint8Array; previews: PdfPreview[]; name: string } | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
@@ -99,6 +100,7 @@ export function App() {
   )
 
   function resetOutput() {
+    setPendingPdf(null)
     setFound([])
     setOff(new Set())
     setManual([])
@@ -113,6 +115,7 @@ export function App() {
   }
 
   function show(raw: string, ranges: Range[], jump = true) {
+    setPendingPdf(null)
     const merged = cover(ranges)
     const painted = paint(raw, merged)
     if (painted.count === 0) {
@@ -125,8 +128,8 @@ export function App() {
     setOutput(painted.text)
     const count = painted.count
     setNotice({
-      kind: 'success',
-      text: `${count} ${count === 1 ? 'plek' : 'plekken'} gelakt. Die tekst staat niet meer in het resultaat.`,
+      kind: 'info',
+      text: `${count} ${count === 1 ? 'plek' : 'plekken'} gemarkeerd in het tekstvoorbeeld. Een bestand wordt bij de export apart gecontroleerd.`,
     })
     // Het resultaat staat bij stap 3; daar wil je meteen verder.
     if (jump) goToStep(3)
@@ -137,6 +140,7 @@ export function App() {
    * roept `toggleGroup` dit opnieuw aan met de rest.
    */
   function applyFound(raw: string, spans: Span[], marks: Range[]) {
+    setPendingPdf(null)
     setFound(spans)
     const none = new Set<GroupId>()
     setOff(none)
@@ -282,29 +286,31 @@ export function App() {
   }
 
   async function save() {
+    if (busyRef.current) return
     if (!file) {
       downloadBlob(new Blob([output], { type: 'text/plain;charset=utf-8' }), 'gelakt.txt')
-      setNotice({ kind: 'success', text: 'gelakt.txt opgeslagen.' })
+      setNotice({ kind: 'success', text: 'Download van gelakt.txt gestart.' })
       return
     }
     const current = file
     const ranges = applied
+    setPendingPdf(null)
     busyRef.current = true
     setBusy(true)
     try {
       if (current.kind === 'docx') {
+        setNotice({ kind: 'info', text: 'Word-bestand lakken en opnieuw controleren…' })
         const bytes = await redactDocx(current.source, ranges)
         const saved = downloadName(current.name, 'docx')
         downloadBlob(new Blob([new Uint8Array(bytes)], { type: docxType }), saved)
-        setNotice({ kind: 'success', text: `${saved} opgeslagen. De gelakte tekst is vervangen door balken.` })
+        setNotice({ kind: 'success', text: `${saved}: controle van tekst en XML voltooid. Download gestart. Lees het bestand zelf nog na.` })
         return
       }
-      const bytes = await redactPdf(current.source, ranges, (page, pages) => {
+      const prepared = await redactPdf(current.source, ranges, (page, pages) => {
         setNotice({ kind: 'info', text: `Pagina ${page} van ${pages} vastleggen…` })
       })
-      const saved = downloadName(current.name, 'pdf')
-      downloadBlob(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }), saved)
-      setNotice({ kind: 'success', text: `${saved} opgeslagen. De gelakte tekst staat niet meer in de pagina.` })
+      setPendingPdf({ ...prepared, name: downloadName(current.name, 'pdf') })
+      setNotice({ kind: 'info', text: 'Technische controle voltooid. Bekijk de gelakte pagina’s hieronder voordat je de PDF downloadt.' })
     } catch (cause) {
       setNotice({
         kind: 'error',
@@ -314,6 +320,12 @@ export function App() {
       busyRef.current = false
       setBusy(false)
     }
+  }
+
+  function downloadPdf() {
+    if (!pendingPdf || busyRef.current) return
+    downloadBlob(new Blob([new Uint8Array(pendingPdf.bytes)], { type: 'application/pdf' }), pendingPdf.name)
+    setNotice({ kind: 'success', text: 'Download gestart. Controleer het volledige bestand voordat je het deelt.' })
   }
 
   const ready = source.trim() !== ''
@@ -465,9 +477,23 @@ export function App() {
                     Kopieer
                   </button>
                   <button type="button" class="secondary" disabled={busy} onClick={() => void save()}>
-                    {file?.kind === 'pdf' ? 'Sla PDF op' : file?.kind === 'docx' ? 'Sla Word op' : 'Sla op'}
+                    {file?.kind === 'pdf' ? 'Maak PDF-voorbeeld' : file?.kind === 'docx' ? 'Controleer en sla Word op' : 'Sla op'}
                   </button>
                 </p>
+                {pendingPdf ? (
+                  <section class="stack" aria-label="Gelakte PDF">
+                    <p class="meta">Dit zijn de gelakte pagina’s uit het opnieuw geopende exportbestand. Controleer de balken en de tekst eromheen. Alle pagina’s worden als afbeelding opgeslagen.</p>
+                    {pendingPdf.previews.map((preview) => (
+                      <details key={preview.page} open>
+                        <summary>Pagina {preview.page}</summary>
+                        <img class="lak-preview" src={preview.image} alt={`Gelakte pagina ${preview.page}`} />
+                      </details>
+                    ))}
+                    <p class="actions">
+                      <button type="button" disabled={busy} onClick={downloadPdf}>Download gecontroleerde PDF</button>
+                    </p>
+                  </section>
+                ) : null}
               </>
             ) : (
               // Alles staat op Laat staan. Het overzicht blijft dan staan, zodat
@@ -571,7 +597,7 @@ function isTyping(node: HTMLElement) {
 
 function fileHint(file: BoundFile | null) {
   if (!file) return 'Nog geen bestand gekozen. Je kunt ook alleen tekst plakken.'
-  if (file.kind === 'pdf') return `${file.name}. Opslaan geeft een PDF. Een pagina met een balk wordt een afbeelding.`
+  if (file.kind === 'pdf') return `${file.name}. Opslaan geeft een PDF. Alle pagina’s worden afbeeldingen; bekijk de gelakte pagina’s vóór het downloaden.`
   return `${file.name}. Opslaan geeft een Word-bestand waarin de gelakte tekst is vervangen.`
 }
 

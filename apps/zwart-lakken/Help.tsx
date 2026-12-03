@@ -23,7 +23,7 @@ export function ZwartHelp() {
             blijven staan; het resultaat past zich meteen aan.
           </li>
           <li>
-            Controleer het resultaat en kopieer het of sla het op. De gelakte tekst staat daar niet meer in.
+            Controleer het tekstvoorbeeld en kopieer het of exporteer het bestand. De app controleert het exportbestand opnieuw voordat downloaden mogelijk is.
           </li>
         </ol>
       </section>
@@ -134,15 +134,15 @@ export function ZwartHelp() {
       </section>
       <section class="panel">
         <p>
-          <strong>Word.</strong> In <code>brief.docx</code> staat dezelfde zin. Opslaan vervangt die tekst in het Word-bestand door balken.
+          <strong>Word.</strong> In <code>brief.docx</code> staat dezelfde zin. Opslaan vervangt de geselecteerde tekst door balken en controleert de Word-onderdelen op resten van die tekst. Bij onzekere linkdoelen, velden of ingesloten gegevens stopt de export. Bestanden met afbeeldingen, macro’s of andere niet-controleerbare onderdelen worden niet opgeslagen.
         </p>
         <ExampleButton id="docx">Klik hier voor een Word-voorbeeld</ExampleButton>
         <p>
-          <strong>PDF.</strong> In <code>brief.pdf</code> staat dezelfde zin. Een pagina met een balk wordt een afbeelding, zodat die tekst niet meer te kopiëren is.
+          <strong>PDF.</strong> In <code>brief.pdf</code> staat dezelfde zin. Alle pagina’s worden afbeeldingen; de oorspronkelijke PDF-objecten en bijlagen worden niet overgenomen. De app stopt wanneer de geselecteerde tekens niet eenduidig overeenkomen met de getekende tekens. Bekijk de gelakte pagina’s vóór het downloaden. Tekst op afbeeldingen wordt niet herkend.
         </p>
         <ExampleButton id="pdf">Klik hier voor een PDF-voorbeeld</ExampleButton>
         <p>
-          De eerste keer duurt het laden van het model even, en bij een lang document duurt het nalopen langer: het vak erboven zegt welk deel klaar is. Een scan of foto van een pagina wordt niet gelezen. De herkenning is een hulpmiddel: lees het resultaat zelf nog na.
+          De eerste keer duurt het laden van het model even, en bij een lang document duurt het nalopen langer: het vak erboven zegt welk deel klaar is. Een scan of foto van een pagina wordt niet gelezen. De herkenning en exportcontrole zijn hulpmiddelen. Controleer ook niet-gelakte pagina’s, afbeeldingen en informatie die niet in de tekstselectie staat, voordat je het bestand deelt.
         </p>
       </section>
       <p class="warning">

@@ -1,7 +1,13 @@
 import JSZip from 'jszip'
-import { cover, type Range } from './paint'
+import { cover, paint, type Range } from './paint'
 
 const word = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+const packageRel = 'http://schemas.openxmlformats.org/package/2006/relationships'
+const xmlNS = 'http://www.w3.org/XML/1998/namespace'
+const xmlns = 'http://www.w3.org/2000/xmlns/'
+
+type ZipWithComment = JSZip & { comment?: string | null }
 
 type Piece = {
   node: Text
@@ -36,15 +42,62 @@ export async function loadDocx(buffer: ArrayBuffer): Promise<DocxSource> {
 }
 
 export async function redactDocx(source: DocxSource, ranges: readonly Range[]) {
-  const zip = await JSZip.loadAsync(source.bytes.slice(0))
+  const zip = await JSZip.loadAsync(source.bytes.slice(0), { checkCRC32: true })
+  checkPackage(zip)
   const { text, parts } = await assemble(zip)
   if (text !== source.text) throw fail('Kon dit Word-bestand niet gelakt opslaan.')
+  if (ranges.some(({ start, end }) => !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > text.length || start >= end)) throw fail('De selectie komt niet overeen met het Word-bestand.')
+  const merged = cover(ranges)
+  if (!merged.some(({ start, end }) => /\S/u.test(text.slice(start, end)))) throw fail('Selecteer eerst tekst in het Word-bestand.')
+  const secrets = secretStrings(text, merged)
+  let expected = ''
+  let cursor = 0
+  let changed = false
   for (const part of parts) {
-    paintPieces(part.pieces, ranges)
+    checkComplexFields(part, merged)
+    checkBindings(part, merged)
+    prepareSimpleFields(part, merged)
+    await prepareLinks(zip, part, merged)
+    for (const piece of part.pieces) {
+      const raw = piece.node.data
+      const local = localRanges(piece, merged)
+      expected += text.slice(cursor, piece.start) + paint(raw, local).text
+      cursor = piece.end
+      if (!local.length) continue
+      changed = true
+      paintPiece(piece, local)
+    }
     zip.file(part.path, serialize(part.doc, part.xml))
   }
-  await scrubLoose(zip, secretStrings(text, ranges))
-  return zip.generateAsync({ type: 'uint8array' })
+  expected += text.slice(cursor)
+  if (!changed) throw fail('De geselecteerde tekst kon niet worden teruggevonden in het Word-bestand.')
+  // Do not change arbitrary custom XML: it can feed unrelated fields.
+  // Remove matching ZIP comments instead of copying them to the new package.
+  const archive = zip as ZipWithComment
+  if (archive.comment && hasSecret(archive.comment, secrets)) archive.comment = ''
+  for (const entry of Object.values(zip.files)) {
+    if (entry.comment && hasSecret(entry.comment, secrets)) entry.comment = ''
+  }
+  await scrubProperties(zip, secrets)
+  const bytes = await zip.generateAsync({ type: 'uint8array' })
+  // Re-open the exact bytes that will be downloaded.
+  const reopened = await JSZip.loadAsync(bytes, { checkCRC32: true })
+  const result = await assemble(reopened)
+  if (result.text !== expected) throw fail('De controle van de gelakte tekst is mislukt. Er is geen Word-bestand opgeslagen.')
+  await auditPackage(reopened, result.parts, secrets)
+  return bytes
+}
+
+function checkPackage(zip: JSZip) {
+  // Binary parts cannot be inspected as XML. Do not silently publish an
+  // unaudited embedded object, image, macro or other binary payload.
+  for (const entry of Object.values(zip.files)) {
+    if (entry.dir) continue
+    if (!/\.(?:xml|rels)$/i.test(entry.name) || /(?:^|\/)(?:embeddings|activeX|vbaProject|media)(?:\/|\.|$)/i.test(entry.name)) {
+      throw fail('Dit Word-bestand bevat afbeeldingen, macro’s of andere ingesloten gegevens die de app niet kan controleren. Verwijder deze onderdelen in een kopie voordat je lakt.')
+    }
+    if (entry.name.split('/').includes('..') || ('unsafeOriginalName' in entry && entry.unsafeOriginalName !== entry.name)) throw fail('Dit Word-bestand bevat een ongeldige bestandsnaam.')
+  }
 }
 
 async function assemble(zip: JSZip) {
@@ -127,65 +180,173 @@ function collect(doc: Document) {
 
 function textNode(element: Element) {
   const value = element.textContent ?? ''
-  let node: Text | null = null
-  for (const child of [...element.childNodes]) {
-    if (child.nodeType !== Node.TEXT_NODE) continue
-    if (!node) node = child as Text
-    else child.remove()
-  }
-  if (!node) {
-    node = element.ownerDocument.createTextNode(value)
-    element.appendChild(node)
-    return node
-  }
-  node.data = value
-  return node
+  if ([...element.childNodes].some((child) => child.nodeType !== Node.TEXT_NODE && child.nodeType !== Node.CDATA_SECTION_NODE)) throw fail('Dit Word-bestand bevat een onverwachte tekststructuur.')
+  element.textContent = value
+  if (!element.firstChild) element.appendChild(element.ownerDocument.createTextNode(''))
+  return element.firstChild as Text
 }
 
-function paintPieces(pieces: readonly Piece[], ranges: readonly Range[]) {
-  const merged = cover(ranges)
-  for (const piece of pieces) {
+function localRanges(piece: Piece, ranges: readonly Range[]) {
+  return ranges.filter((range) => range.start < piece.end && range.end > piece.start)
+    .map((range) => ({ start: Math.max(0, range.start - piece.start), end: Math.min(piece.end - piece.start, range.end - piece.start) }))
+}
+
+function hasSelection(pieces: readonly Piece[], ranges: readonly Range[]) {
+  return pieces.some((piece) => localRanges(piece, ranges).length)
+}
+
+function fullySelected(pieces: readonly Piece[], ranges: readonly Range[]) {
+  return pieces.every((piece) => {
     const raw = piece.node.data
-    let next = ''
     let cursor = 0
-    let changed = false
-    for (const range of merged) {
-      if (range.end <= piece.start || range.start >= piece.end) continue
-      const start = Math.max(range.start, piece.start) - piece.start
-      const end = Math.min(range.end, piece.end) - piece.start
-      if (end <= start) continue
-      next += raw.slice(cursor, start)
-      next += '█'.repeat(end - start)
-      cursor = end
-      changed = true
+    for (const range of localRanges(piece, ranges)) {
+      if (/\S/u.test(raw.slice(cursor, range.start))) return false
+      cursor = range.end
     }
-    if (!changed) continue
-    piece.node.data = `${next}${raw.slice(cursor)}`
-    forceBlack(piece.node)
+    return !/\S/u.test(raw.slice(cursor))
+  })
+}
+
+function elements(doc: Document, local: string) {
+  return [...doc.getElementsByTagNameNS(word, local)]
+}
+
+function unwrap(element: Element) {
+  const parent = element.parentNode
+  if (!parent) throw fail('Dit Word-bestand bevat een onverwachte structuur.')
+  while (element.firstChild) parent.insertBefore(element.firstChild, element)
+  element.remove()
+}
+
+function checkComplexFields(part: Part, ranges: readonly Range[]) {
+  const byElement = new Map<Element | null, Piece>(part.pieces.map((piece) => [piece.node.parentElement, piece]))
+  let depth = 0
+  for (const element of [...part.doc.getElementsByTagName('*')]) {
+    if (element.namespaceURI !== word) continue
+    if (element.localName === 'fldChar') {
+      const type = element.getAttributeNS(word, 'fldCharType')
+      if (type === 'begin') depth++
+      else if (type === 'end') depth--
+      else if (type !== 'separate' || depth < 1) throw fail('Dit Word-bestand bevat een onvolledig veld.')
+      if (depth < 0) throw fail('Dit Word-bestand bevat een onvolledig veld.')
+    }
+    const piece = byElement.get(element)
+    if (depth && piece && localRanges(piece, ranges).length) throw fail('De selectie staat in een automatisch Word-veld. Zet dit veld eerst om naar gewone tekst en lak het opnieuw.')
+  }
+  if (depth !== 0) throw fail('Dit Word-bestand bevat een onvolledig veld.')
+}
+
+function checkBindings(part: Part, ranges: readonly Range[]) {
+  for (const control of elements(part.doc, 'sdt')) {
+    if (!control.getElementsByTagNameNS(word, 'dataBinding').length) continue
+    if (hasSelection(part.pieces.filter((piece) => control.contains(piece.node)), ranges)) throw fail('De selectie staat in een gekoppeld Word-veld. Verwijder eerst de gegevenskoppeling.')
   }
 }
 
-function forceBlack(node: Text) {
-  const holder = node.parentElement
+function prepareSimpleFields(part: Part, ranges: readonly Range[]) {
+  for (const field of elements(part.doc, 'fldSimple')) {
+    const pieces = part.pieces.filter((piece) => field.contains(piece.node))
+    if (!hasSelection(pieces, ranges)) continue
+    if (!fullySelected(pieces, ranges)) throw fail('Selecteer het volledige automatische Word-veld of zet het om naar gewone tekst.')
+    unwrap(field)
+  }
+}
+
+function relationshipPath(path: string) {
+  const slash = path.lastIndexOf('/')
+  return path.slice(0, slash + 1) + '_rels/' + path.slice(slash + 1) + '.rels'
+}
+
+async function prepareLinks(zip: JSZip, part: Part, ranges: readonly Range[]) {
+  const removed = new Set<string>()
+  for (const link of elements(part.doc, 'hyperlink')) {
+    const pieces = part.pieces.filter((piece) => link.contains(piece.node))
+    if (!hasSelection(pieces, ranges)) continue
+    if (!fullySelected(pieces, ranges)) throw fail('Selecteer de volledige hyperlink om ook het linkdoel te verwijderen.')
+    const id = link.getAttributeNS(rel, 'id')
+    if (id) removed.add(id)
+    unwrap(link)
+  }
+  if (!removed.size) return
+  const path = relationshipPath(part.path)
+  const file = zip.file(path)
+  if (!file) throw fail('De hyperlinkrelaties in dit Word-bestand zijn onvolledig.')
+  const xml = await file.async('string')
+  const doc = parseXml(xml)
+  const relationships = [...doc.getElementsByTagNameNS(packageRel, 'Relationship')]
+  const referenced = new Set<string>()
+  for (const element of [...part.doc.getElementsByTagName('*')]) {
+    for (const attribute of [...element.attributes]) {
+      if (attribute.namespaceURI === rel) referenced.add(attribute.value)
+    }
+  }
+  for (const id of removed) {
+    const matching = relationships.filter((item) => item.getAttribute('Id') === id)
+    if (matching.length !== 1 || matching[0].getAttribute('Type') !== rel + '/hyperlink') throw fail('De hyperlinkrelatie kan niet betrouwbaar worden verwijderd.')
+    if (!referenced.has(id)) matching[0].remove()
+    // A shared relationship must survive. If it contains selected information,
+    // the audit rejects the export rather than breaking an unrelated link.
+  }
+  zip.file(path, serialize(doc, xml))
+}
+
+function paintPiece(piece: Piece, local: readonly Range[]) {
+  const holder = piece.node.parentElement
   const run = holder?.parentElement
-  if (!holder || !run || run.namespaceURI !== word || run.localName !== 'r') return
+  if (!holder || !run || run.namespaceURI !== word || run.localName !== 'r' || !run.parentNode) throw fail('De tekst staat in een Word-structuur die niet veilig kan worden gelakt.')
+  const raw = piece.node.data
+  const props = direct(run, 'rPr')
+  const parent = run.parentNode
+  function newRun() {
+    const clone = run!.cloneNode(false) as Element
+    if (props) clone.appendChild(props.cloneNode(true))
+    parent!.insertBefore(clone, run!)
+    return clone
+  }
+  function appendText(value: string, masked: boolean) {
+    if (!value) return
+    const clone = newRun()
+    const text = holder!.cloneNode(false) as Element
+    text.setAttributeNS(xmlNS, 'xml:space', 'preserve')
+    text.textContent = value
+    clone.appendChild(text)
+    if (masked) forceBlack(clone)
+  }
+  for (const child of [...run.childNodes]) {
+    if (child === props || (child.nodeType === Node.TEXT_NODE && !child.nodeValue?.trim())) continue
+    if (child !== holder) {
+      // Preserve other run children (and their identity) in their original order.
+      newRun().appendChild(child)
+      continue
+    }
+    let cursor = 0
+    for (const range of local) {
+      appendText(raw.slice(cursor, range.start), false)
+      appendText('█'.repeat(range.end - range.start), true)
+      cursor = range.end
+    }
+    appendText(raw.slice(cursor), false)
+  }
+  run.remove()
+}
+
+function forceBlack(run: Element) {
   let props = direct(run, 'rPr')
   if (!props) {
     props = run.ownerDocument.createElementNS(word, 'w:rPr')
     run.insertBefore(props, run.firstChild)
   }
-  for (const name of ['vanish', 'webHidden', 'highlight']) {
-    for (const child of [...props.children]) {
-      if (child.namespaceURI === word && child.localName === name) child.remove()
-    }
+  // Never unhide text, including a selected fragment in a hidden run.
+  for (const child of [...props.children]) {
+    if (child.namespaceURI === word && child.localName === 'highlight') child.remove()
   }
   let color = direct(props, 'color')
   if (!color) {
     color = props.ownerDocument.createElementNS(word, 'w:color')
     props.appendChild(color)
   }
-  for (const attr of [...color.attributes]) color.removeAttribute(attr.name)
-  color.setAttribute('w:val', '000000')
+  for (const attr of [...color.attributes]) color.removeAttributeNode(attr)
+  color.setAttributeNS(word, 'w:val', '000000')
 }
 
 function direct(parent: Element, local: string) {
@@ -197,57 +358,106 @@ function direct(parent: Element, local: string) {
 
 function secretStrings(text: string, ranges: readonly Range[]) {
   const found: string[] = []
-  for (const range of cover(ranges)) {
-    const value = text.slice(Math.max(0, range.start), Math.min(text.length, range.end))
-    if (value.includes('\n') || value.includes('\t') || value.trim().length < 3) continue
-    found.push(value)
+  for (const range of ranges) {
+    const value = text.slice(range.start, range.end)
+    for (const piece of value.split(/[\r\n\t]+/u)) if (piece.trim()) found.push(piece, piece.trim())
+    if (value.trim()) found.push(value.trim())
   }
-  found.sort((left, right) => right.length - left.length)
-  return [...new Set(found)]
+  return [...new Set(found)].sort((left, right) => right.length - left.length)
 }
 
-async function scrubLoose(zip: JSZip, secrets: readonly string[]) {
-  if (secrets.length === 0) return
-  const paths = Object.keys(zip.files).filter((path) => !zip.files[path].dir && loose(path))
-  for (const path of paths) {
-    const xml = await zip.file(path)!.async('string')
-    const next = secrets.reduce((current, secret) => {
-      const whole = secret.length < 8 && !/[@\d]/.test(secret)
-      return whole ? current.replaceAll(`>${escapeXml(secret)}<`, `>${'█'.repeat(secret.length)}<`) : replaceInText(current, secret)
-    }, xml)
-    if (next !== xml) zip.file(path, next)
-  }
+function normalize(value: string) {
+  return value.normalize('NFC').replace(/\s+/gu, ' ')
 }
 
-function loose(path: string) {
-  return /^customXml\/item\d+\.xml$/.test(path) || /^word\/charts\/chart\d+\.xml$/.test(path) || /^word\/diagrams\/data\d+\.xml$/.test(path)
+function hasSecret(value: string, secrets: readonly string[]) {
+  const variants = [value]
+  // Relationship targets may contain percent-encoded text.
+  for (let i = 0; i < 2; i++) {
+    try {
+      const decoded = decodeURIComponent(variants[variants.length - 1])
+      if (decoded === variants[variants.length - 1]) break
+      variants.push(decoded)
+    } catch { break }
+  }
+  return variants.some((variant) => secrets.some((secret) => normalize(variant).includes(normalize(secret))))
 }
 
-function replaceInText(xml: string, secret: string) {
-  const needle = escapeXml(secret)
-  if (!xml.includes(needle)) return xml
-  const blocks = '█'.repeat(secret.length)
-  let result = ''
-  let from = 0
-  while (from < xml.length) {
-    const at = xml.indexOf(needle, from)
-    if (at < 0) return result + xml.slice(from)
-    const open = xml.lastIndexOf('<', at)
-    const close = xml.lastIndexOf('>', at)
-    result += xml.slice(from, at)
-    result += close > open ? blocks : needle
-    from = at + needle.length
-  }
+function redactValue(value: string, secrets: readonly string[]) {
+  let result = value
+  for (const secret of secrets) result = result.replaceAll(secret, '█'.repeat(secret.length))
   return result
 }
 
-function escapeXml(value: string) {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+function isTextProperty(path: string, element: Element) {
+  if (path === 'docProps/core.xml') return ['title', 'subject', 'creator', 'keywords', 'description', 'lastModifiedBy', 'category', 'contentStatus', 'identifier', 'language', 'version'].includes(element.localName)
+  if (path === 'docProps/app.xml') return ['Company', 'Manager', 'Template', 'HyperlinkBase', 'Application', 'lpstr', 'lpwstr', 'bstr'].includes(element.localName)
+  if (path === 'docProps/custom.xml') return ['lpstr', 'lpwstr', 'bstr'].includes(element.localName)
+  return false
+}
+
+async function scrubProperties(zip: JSZip, secrets: readonly string[]) {
+  for (const path of Object.keys(zip.files)) {
+    if (zip.files[path].dir || !/^docProps\//.test(path)) continue
+    const xml = await zip.file(path)!.async('string')
+    const doc = parseXml(xml)
+    let changed = false
+    for (const element of [...doc.getElementsByTagName('*')]) {
+      if (!isTextProperty(path, element)) continue
+      for (const child of [...element.childNodes]) {
+        if (child.nodeType !== Node.TEXT_NODE && child.nodeType !== Node.CDATA_SECTION_NODE) continue
+        const node = child as CharacterData
+        const next = redactValue(node.data, secrets)
+        if (next !== node.data) { node.data = next; changed = true }
+      }
+    }
+    if (changed) zip.file(path, serialize(doc, xml))
+  }
+}
+
+async function auditPackage(zip: JSZip, parts: readonly Part[], secrets: readonly string[]) {
+  checkPackage(zip)
+  const archiveComment = (zip as ZipWithComment).comment
+  if (archiveComment && hasSecret(archiveComment, secrets)) throw fail('Geselecteerde informatie staat nog in ZIP-commentaar. Er is geen Word-bestand opgeslagen.')
+  const shown = new Map(parts.map((part) => [part.path, part]))
+  for (const path of Object.keys(zip.files)) {
+    if (zip.files[path].dir) continue
+    const comment = zip.files[path].comment
+    if (comment && hasSecret(comment, secrets)) throw fail('Geselecteerde informatie staat nog in ZIP-commentaar. Er is geen Word-bestand opgeslagen.')
+    const part = shown.get(path)
+    const doc = part?.doc ?? parseXml(await zip.file(path)!.async('string'))
+    const visible = new Set<Node>(part?.pieces.map((piece) => piece.node) ?? [])
+    const hidden: string[] = []
+    const fields: string[] = []
+    // A repeated value deliberately left visible in the UI is not rewritten.
+    // The positions of all extracted text were checked against expected text.
+    for (const element of [...doc.getElementsByTagName('*')]) {
+      for (const attr of [...element.attributes]) {
+        if (attr.namespaceURI === xmlns || attr.name === 'xmlns') continue
+        if (hasSecret(attr.value, secrets)) throw fail('Geselecteerde informatie staat nog in een linkdoel, veld of documenteigenschap. Er is geen Word-bestand opgeslagen.')
+      }
+      for (const child of [...element.childNodes]) {
+        if (visible.has(child)) continue
+        if ([3, 4, 7, 8].includes(child.nodeType)) {
+          const value = child.nodeValue ?? ''
+          if (hasSecret(value, secrets)) throw fail('Geselecteerde informatie staat nog in verborgen documentgegevens. Er is geen Word-bestand opgeslagen.')
+          if (value.trim()) hidden.push(value)
+          if (element.namespaceURI === word && ['instrText', 'delInstrText'].includes(element.localName)) fields.push(value)
+        }
+      }
+    }
+    if (hasSecret(fields.join(''), secrets) || hasSecret(hidden.join(''), secrets)) throw fail('Geselecteerde informatie is verdeeld over verborgen documentgegevens. Er is geen Word-bestand opgeslagen.')
+    for (const child of [...doc.childNodes]) {
+      if ((child.nodeType === Node.COMMENT_NODE || child.nodeType === Node.PROCESSING_INSTRUCTION_NODE) && hasSecret(child.nodeValue ?? '', secrets)) throw fail('Geselecteerde informatie staat nog in verborgen documentgegevens. Er is geen Word-bestand opgeslagen.')
+    }
+    if (hasSecret(path, secrets)) throw fail('Geselecteerde informatie staat nog in een interne bestandsnaam. Er is geen Word-bestand opgeslagen.')
+  }
 }
 
 function parseXml(xml: string) {
+  if (/<!DOCTYPE/i.test(xml)) throw fail('Dit Word-bestand bevat een niet-ondersteunde XML-definitie.')
   const doc = new DOMParser().parseFromString(xml, 'application/xml')
-  if (doc.documentElement.localName === 'parsererror') throw fail('Kon dit Word-bestand niet lezen.')
+  if (doc.documentElement.localName === 'parsererror' || doc.getElementsByTagName('parsererror').length) throw fail('Kon dit Word-bestand niet lezen.')
   return doc
 }
 
