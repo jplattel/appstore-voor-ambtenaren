@@ -1,6 +1,7 @@
 {
   "title": "Handtekening maken",
   "description": "Maak van een foto van je handtekening een PNG met een transparante achtergrond.",
-  "version": "1.3.1",
+  "version": "1.3.2",
+  "contributors": ["Joost Plattel"],
   "tags": ["Afbeelding"]
 }

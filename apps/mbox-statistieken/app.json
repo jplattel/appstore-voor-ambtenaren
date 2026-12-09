@@ -1,6 +1,7 @@
 {
   "title": "Mbox-statistieken",
   "description": "Analyseer een mbox-archief: hoeveel berichten, wie schrijft, wanneer, waarover en met welke bijlagen.",
-  "version": "1.3.1",
+  "version": "1.3.2",
+  "contributors": ["Joost Plattel"],
   "tags": ["E-mail", "Analyse"]
 }

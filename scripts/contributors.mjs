@@ -28,12 +28,11 @@ const lines = [start, '']
 if (byName.size === 0) {
   lines.push('Nobody is listed here yet. Add `contributors` to `apps/<slug>/app.json`, for example `"contributors": ["Name"]`, and this table fills itself.')
 } else {
-  lines.push('| Contributor | Apps |', '| --- | --- |')
   for (const [name, list] of [...byName].sort(([left], [right]) => left.localeCompare(right, 'en'))) {
     const apps = list
       .sort((left, right) => left.title.localeCompare(right.title, 'en'))
       .map((app) => `[${cell(app.title)}](apps/${app.slug}/)`)
-    lines.push(`| ${cell(name)} | ${apps.join(', ')} |`)
+    lines.push(`- **${name}**: ${apps.join(', ')}`)
   }
 }
 lines.push('', end)

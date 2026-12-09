@@ -1,6 +1,7 @@
 {
   "title": "CSV bekijken",
   "description": "Open een of meer CSV's, zoek en sorteer, kies rijen en kolommen en sla die selectie op als xlsx, CSV, PDF of tekst.",
-  "version": "1.9.1",
+  "version": "1.9.2",
+  "contributors": ["Joost Plattel"],
   "tags": ["Bestanden"]
 }
