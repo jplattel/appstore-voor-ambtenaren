@@ -1,8 +1,13 @@
 import JSZip from 'jszip'
-import { PDFDocument, StandardFonts, rgb, setTextRenderingMode, TextRenderingMode } from 'pdf-lib'
+import { PDFDocument, PDFName, PDFString, StandardFonts, degrees, rgb, setTextRenderingMode, TextRenderingMode } from 'pdf-lib'
 import { getDocument, VerbosityLevel } from 'pdfjs-dist'
 import { loadPdf, redactPdf } from '../../apps/zwart-lakken/pdf'
 import { loadDocx, redactDocx } from '../../apps/zwart-lakken/docx'
+
+const flat = (text: string) => text.replace(/\s+/g, '')
+function textOf(content: { items: unknown[] }) {
+  return content.items.map(item => (typeof item === 'object' && item !== null && 'str' in item ? String(item.str) : '')).join('')
+}
 
 const result = document.getElementById('result')!
 const lines: string[] = []
@@ -39,7 +44,7 @@ async function raster(bytes: Uint8Array, pageNumber: number) {
     canvas.height = Math.ceil(viewport.height)
     const context = canvas.getContext('2d')!
     await page.render({ canvas, canvasContext: context, viewport, annotationMode: 0 }).promise
-    return { context, content: await page.getTextContent(), pages: pdf.numPages, attachments: await pdf.getAttachments() }
+    return { context, content: await page.getTextContent(), pages: pdf.numPages, attachments: await pdf.getAttachments(), annotations: page.getAnnotations() }
   } finally { await task.destroy() }
 }
 function countPixels(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, predicate: (r: number, g: number, b: number) => boolean) {
@@ -77,7 +82,7 @@ async function readXml(zip: JSZip, path: string) {
 }
 
 async function main() {
-  await test('PDF proportional glyphs, partial selection, preserved adjacent text, raster export, no attachment', async () => {
+  await test('PDF proportional glyphs, partial selection, preserved adjacent text, kept text layer on untouched pages', async () => {
     const pdf = await PDFDocument.create()
     const page = pdf.addPage([360, 180])
     const font = await pdf.embedFont(StandardFonts.Helvetica)
@@ -97,7 +102,12 @@ async function main() {
     const second = await raster(prepared.bytes, 2)
     assert(after.pages === 2, 'Page count changed')
     assert(!after.attachments || !Object.keys(after.attachments).length, 'Attachment copied')
-    assert(after.content.items.length === 0 && second.content.items.length === 0, 'Original text objects copied')
+    // The painted page keeps every other character in an invisible text layer.
+    const layer = textOf(after.content)
+    assert(!flat(layer).includes(value), 'Redacted text survived in the text layer')
+    assert(flat(layer).includes('LEFT') && flat(layer).includes('RIGHT'), 'Text layer lost adjacent text')
+    // A page without a bar is copied as-is, so its text layer is untouched.
+    assert(textOf(second.content) === 'Second page', 'Untouched page lost its text layer: ' + JSON.stringify(textOf(second.content)))
     const x = Math.floor(2 * (30 + font.widthOfTextAtSize(prefix, size)))
     const end = Math.ceil(2 * (30 + font.widthOfTextAtSize(prefix + value, size)))
     const y = 90, height = 100
@@ -109,7 +119,63 @@ async function main() {
       const actual = countPixels(after.context, left, y, width, height, isRed)
       assert(expected > 30 && Math.abs(actual - expected) < expected * 0.1, 'Adjacent text changed')
     }
+    // The invisible layer must not paint anything outside the marks.
+    const markedBlack = countPixels(after.context, x - 8, y - 8, end - x + 16, height + 16, isBlack)
+    const totalBlack = countPixels(after.context, 0, 0, 720, 360, isBlack)
+    assert(totalBlack === markedBlack, 'Invisible text layer painted pixels')
     assert(countPixels(second.context, 0, 0, 720, 360, isBlack) > 30, 'Unmarked page lost content')
+  })
+  await test('PDF untouched pages keep their exact text, painted page keeps the rest', async () => {
+    const pdf = await PDFDocument.create()
+    const font = await pdf.embedFont(StandardFonts.Helvetica)
+    const pages = ['Eerste pagina', 'Tweede pagina met ' + token, 'Derde pagina']
+    for (const value of pages) pdf.addPage([400, 200]).drawText(value, { x: 30, y: 100, size: 16, font })
+    const bytes = await pdf.save()
+    const source = await loadPdf(bytes)
+    const prepared = await redactPdf(source, selection(source.text, token))
+    const exported = await raster(prepared.bytes, 1)
+    assert(exported.pages === 3, 'Page count changed')
+    const first = await raster(prepared.bytes, 1)
+    const middle = await raster(prepared.bytes, 2)
+    const last = await raster(prepared.bytes, 3)
+    assert(textOf(first.content) === pages[0], 'First page text changed: ' + JSON.stringify(textOf(first.content)))
+    assert(textOf(last.content) === pages[2], 'Last page text changed: ' + JSON.stringify(textOf(last.content)))
+    assert(!flat(textOf(middle.content)).includes(token), 'Redacted text in the painted page')
+    assert(flat(textOf(middle.content)).includes('Tweede'), 'Painted page lost its other text')
+  })
+  await test('PDF annotation carrying the redacted value blocks a copy of that page', async () => {
+    const pdf = await PDFDocument.create()
+    const font = await pdf.embedFont(StandardFonts.Helvetica)
+    const first = pdf.addPage([400, 200])
+    first.drawText('Openbare pagina', { x: 30, y: 100, size: 16, font })
+    const annotation = pdf.context.register(pdf.context.obj({
+      Type: 'Annot', Subtype: 'Text', Rect: [10, 10, 40, 40], Contents: PDFString.of(token), T: PDFString.of('notitie'), F: 4,
+    }))
+    first.node.set(PDFName.of('Annots'), pdf.context.obj([annotation]))
+    pdf.addPage([400, 200]).drawText(token, { x: 30, y: 100, size: 16, font })
+    const bytes = await pdf.save()
+    const source = await loadPdf(bytes)
+    const prepared = await redactPdf(source, selection(source.text, token))
+    const exported = await raster(prepared.bytes, 1)
+    const annotations = await exported.annotations
+    assert(!JSON.stringify(annotations).includes(token), 'Annotation with the redacted value was copied')
+    // The page is painted instead of copied, so only the pixels remain.
+    assert(textOf(exported.content) === '', 'Page with a dirty annotation kept its text layer')
+    assert(countPixels(exported.context, 0, 0, exported.context.canvas.width, exported.context.canvas.height, isBlack) > 30, 'Page with a dirty annotation lost its content')
+  })
+  await test('PDF rotated page still exports safely without a text layer', async () => {
+    const pdf = await PDFDocument.create()
+    const font = await pdf.embedFont(StandardFonts.Helvetica)
+    const page = pdf.addPage([400, 200])
+    page.setRotation(degrees(90))
+    page.drawText('Rond ' + token + ' heen', { x: 30, y: 100, size: 16, font })
+    const bytes = await pdf.save()
+    const source = await loadPdf(bytes)
+    const prepared = await redactPdf(source, selection(source.text, token))
+    const exported = await raster(prepared.bytes, 1)
+    assert(!flat(textOf(exported.content)).includes(token), 'Redacted text in the export')
+    assert(exported.content.items.length === 0, 'Rotated text was placed on an axis-aligned baseline')
+    assert(countPixels(exported.context, 0, 0, exported.context.canvas.width, exported.context.canvas.height, isBlack) > 30, 'No black marks')
   })
   await test('PDF non-fill rendering mode rejected', async () => {
     const pdf = await PDFDocument.create()

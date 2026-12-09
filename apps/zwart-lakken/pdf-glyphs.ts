@@ -2,6 +2,12 @@ import { cover, type Range } from './paint.ts'
 
 export type TextRun = { start: number; end: number; text: string; dir: string }
 export type PixelRect = { x: number; y: number; w: number; h: number }
+/**
+ * One retained glyph in device pixels, captured from the actual canvas draw.
+ * `x`/`y` are the baseline origin, `advance` and `em` are in device pixels and
+ * are only filled when the glyph is drawn upright (no rotation or skew).
+ */
+export type LayerGlyph = { text: string; x: number; y: number; advance: number; em: number; op: number }
 type Unit = { value: string; selected: boolean }
 type Glyph = { unicode: string; fontChar: string }
 type OperationList = { fnArray: ArrayLike<number>; argsArray: ArrayLike<unknown> }
@@ -55,6 +61,8 @@ function isGlyph(value: unknown): value is Glyph {
 export function trackGlyphs(ctx: CanvasRenderingContext2D, units: readonly Unit[], showText: number, setTextRenderingMode: number) {
   const selected: PixelRect[] = []
   const retained: PixelRect[] = []
+  const layer: LayerGlyph[] = []
+  let operation = -1
   const originalFillText = ctx.fillText
   const originalStrokeText = ctx.strokeText
   const originalFill = ctx.fill
@@ -74,6 +82,7 @@ export function trackGlyphs(ctx: CanvasRenderingContext2D, units: readonly Unit[
 
   function observe(index: number, list: OperationList) {
     finishOperation()
+    operation = index
     const op = list.fnArray[index]
     const args = list.argsArray[index]
     if (op === setTextRenderingMode && (!Array.isArray(args) || args[0] !== 0)) unsafePdf()
@@ -101,20 +110,28 @@ export function trackGlyphs(ctx: CanvasRenderingContext2D, units: readonly Unit[
     return state
   }
 
-  function ink(value: string, x: number, y: number): PixelRect | null {
+  function ink(value: string, x: number, y: number) {
     const m = ctx.measureText(value)
     const left = x - m.actualBoundingBoxLeft
     const right = x + m.actualBoundingBoxRight
     const top = y - m.actualBoundingBoxAscent
     const bottom = y + m.actualBoundingBoxDescent
     if (![left, right, top, bottom].every(Number.isFinite) || right < left || bottom < top) unsafePdf()
-    if (right === left || bottom === top) return null
     const matrix = ctx.getTransform()
     const points = [new DOMPoint(left, top), new DOMPoint(right, top), new DOMPoint(left, bottom), new DOMPoint(right, bottom)].map((p) => p.matrixTransform(matrix))
     const xs = points.map((p) => p.x)
     const ys = points.map((p) => p.y)
     if (![...xs, ...ys].every(Number.isFinite)) unsafePdf()
-    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
+    const rect = right === left || bottom === top
+      ? null
+      : { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
+    const origin = new DOMPoint(x, y).matrixTransform(matrix)
+    const scale = Math.hypot(matrix.a, matrix.b)
+    const em = emSize(ctx.font)
+    const upright = Math.abs(matrix.b) <= 1e-4 * Math.max(1, scale) && Math.abs(matrix.c) <= 1e-4 * Math.max(1, scale) && matrix.a > 0 && matrix.d > 0
+    const width = Number.isFinite(m.width) ? m.width : 0
+    if (![origin.x, origin.y, scale, width].every(Number.isFinite)) unsafePdf()
+    return { rect, x: origin.x, y: origin.y, advance: width * scale, em: em === null ? 0 : em * scale, upright: upright && em !== null }
   }
 
   ctx.fillText = function (value: string, x: number, y: number, maxWidth?: number) {
@@ -122,7 +139,8 @@ export function trackGlyphs(ctx: CanvasRenderingContext2D, units: readonly Unit[
     const glyph = glyphs[glyphIndex++]
     if (!glyph || value !== glyph.fontChar) unsafePdf()
     const redact = matches(glyph)
-    const rect = ink(value, x, y)
+    const placed = ink(value, x, y)
+    const rect = placed.rect
     if (redact === undefined && rect) unsafePdf()
     if (redact) {
       if (!rect || rect.w <= 0 || rect.h <= 0) unsafePdf()
@@ -131,6 +149,10 @@ export function trackGlyphs(ctx: CanvasRenderingContext2D, units: readonly Unit[
       return
     }
     if (rect) retained.push(rect)
+    // Keep the retained text for the invisible text layer of the export. Only
+    // upright glyphs qualify: placing rotated text at an axis-aligned baseline
+    // would put it somewhere else than the original.
+    if (placed.upright && operation >= 0) layer.push({ text: glyph.unicode, x: placed.x, y: placed.y, advance: placed.advance, em: placed.em, op: operation })
     originalFillText.call(ctx, value, x, y)
   }
   ctx.strokeText = function () { unsafePdf() }
@@ -157,7 +179,7 @@ export function trackGlyphs(ctx: CanvasRenderingContext2D, units: readonly Unit[
     ctx.clip = originalClip
   }
 
-  function finish(): PixelRect[] {
+  function markedBoxes() {
     finishOperation()
     if (unitIndex !== units.length || !removed || !selected.length) unsafePdf()
     const grid = new Map<string, PixelRect[]>()
@@ -189,7 +211,15 @@ export function trackGlyphs(ctx: CanvasRenderingContext2D, units: readonly Unit[
       return unsafePdf()
     })
   }
-  return { observe, finish, dispose }
+  return { observe, finish: () => ({ marks: markedBoxes(), glyphs: layer }), dispose }
+}
+
+/** The CSS font size PDF.js set for the glyphs it is about to draw. */
+function emSize(font: string) {
+  const match = /(\d+(?:\.\d+)?)px/.exec(font)
+  if (!match) return null
+  const size = Number(match[1])
+  return Number.isFinite(size) && size > 0 ? size : null
 }
 
 /** Independently verify the marks in a canvas rendered from the export. */

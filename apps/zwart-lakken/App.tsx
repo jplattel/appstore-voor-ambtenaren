@@ -482,7 +482,7 @@ export function App() {
                 </p>
                 {pendingPdf ? (
                   <section class="stack" aria-label="Gelakte PDF">
-                    <p class="meta">Dit zijn de gelakte pagina’s uit het opnieuw geopende exportbestand. Controleer de balken en de tekst eromheen. Alle pagina’s worden als afbeelding opgeslagen.</p>
+                    <p class="meta">Dit zijn de gelakte pagina’s uit het opnieuw geopende exportbestand. Controleer de balken en de tekst eromheen. Een pagina met een balk wordt een afbeelding met een onzichtbare tekstlaag; alle andere pagina’s blijven origineel en houden hun tekst.</p>
                     {pendingPdf.previews.map((preview) => (
                       <details key={preview.page} open>
                         <summary>Pagina {preview.page}</summary>
@@ -597,7 +597,7 @@ function isTyping(node: HTMLElement) {
 
 function fileHint(file: BoundFile | null) {
   if (!file) return 'Nog geen bestand gekozen. Je kunt ook alleen tekst plakken.'
-  if (file.kind === 'pdf') return `${file.name}. Opslaan geeft een PDF. Alle pagina’s worden afbeeldingen; bekijk de gelakte pagina’s vóór het downloaden.`
+  if (file.kind === 'pdf') return `${file.name}. Opslaan geeft een PDF. Pagina’s zonder balk blijven ongewijzigd; een pagina met een balk wordt een afbeelding met een onzichtbare tekstlaag. Bekijk de gelakte pagina’s vóór het downloaden.`
   return `${file.name}. Opslaan geeft een Word-bestand waarin de gelakte tekst is vervangen.`
 }
 

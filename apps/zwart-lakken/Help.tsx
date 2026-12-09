@@ -138,7 +138,7 @@ export function ZwartHelp() {
         </p>
         <ExampleButton id="docx">Klik hier voor een Word-voorbeeld</ExampleButton>
         <p>
-          <strong>PDF.</strong> In <code>brief.pdf</code> staat dezelfde zin. Alle pagina’s worden afbeeldingen; de oorspronkelijke PDF-objecten en bijlagen worden niet overgenomen. De app stopt wanneer de geselecteerde tekens niet eenduidig overeenkomen met de getekende tekens. Bekijk de gelakte pagina’s vóór het downloaden. Tekst op afbeeldingen wordt niet herkend.
+          <strong>PDF.</strong> In <code>brief.pdf</code> staat dezelfde zin. Alleen een pagina met een balk wordt een afbeelding; de tekst van die pagina gaat mee als onzichtbare tekstlaag, zodat zoeken en kopiëren blijven werken voor alles wat niet gelakt is. Alle andere pagina’s worden ongewijzigd overgenomen, met hun eigen tekst, links en opmaak. De app stopt wanneer de geselecteerde tekens niet eenduidig overeenkomen met de getekende tekens. Bekijk de gelakte pagina’s vóór het downloaden. Tekst op afbeeldingen wordt niet herkend.
         </p>
         <ExampleButton id="pdf">Klik hier voor een PDF-voorbeeld</ExampleButton>
         <p>

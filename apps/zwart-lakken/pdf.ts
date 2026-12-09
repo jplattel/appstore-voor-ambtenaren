@@ -1,8 +1,22 @@
-import { PDFDocument } from 'pdf-lib'
+import {
+  PDFDocument,
+  StandardFonts,
+  TextRenderingMode,
+  beginText,
+  endText,
+  popGraphicsState,
+  pushGraphicsState,
+  setFontAndSize,
+  setTextMatrix,
+  setTextRenderingMode,
+  showText,
+  type PDFFont,
+  type PDFPage,
+} from 'pdf-lib'
 import { getDocument, OPS, VerbosityLevel } from 'pdfjs-dist'
 import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs'
 import { type Range } from './paint'
-import { checkedRanges, textUnits, trackGlyphs, unsafePdf, verifyBlack, type PixelRect, type TextRun } from './pdf-glyphs'
+import { checkedRanges, textUnits, trackGlyphs, unsafePdf, verifyBlack, type LayerGlyph, type PixelRect, type TextRun } from './pdf-glyphs'
 
 globalThis.pdfjsWorker = { WorkerMessageHandler }
 
@@ -19,14 +33,26 @@ type PdfText = {
 
 export type PdfRun = TextRun & { page: number }
 
+/** Page text exactly as PDF.js reports it, used to compare an export. */
 export type PdfSource = {
   bytes: Uint8Array
   text: string
   runs: PdfRun[]
   pages: number
+  pageText: string[]
 }
 
-type PageCheck = { marks: PixelRect[]; scale: number; pixelWidth: number; pixelHeight: number }
+type Geometry = { width: number; height: number; pixelWidth: number; pixelHeight: number }
+
+/**
+ * A copied page keeps its original content stream and text layer. A painted
+ * page is an image plus an invisible text layer holding every character that
+ * was not redacted.
+ */
+type PageCheck =
+  | { copied: true; text: string }
+  | ({ copied: false; marks: PixelRect[]; layer: string; scale: number } & Geometry)
+
 export type PdfPreview = { page: number; image: string }
 
 export async function loadPdf(bytes: Uint8Array): Promise<PdfSource> {
@@ -37,16 +63,18 @@ export async function loadPdf(bytes: Uint8Array): Promise<PdfSource> {
     if (pdf.numPages > maxPages) fail(`Deze PDF heeft te veel pagina's. Het maximum is ${maxPages}.`)
     let text = ''
     const runs: PdfRun[] = []
+    const pageText: string[] = []
     for (let number = 1; number <= pdf.numPages; number += 1) {
       const page = await pdf.getPage(number)
       const content = await page.getTextContent()
       if (text.length > 0) text += '\n\n'
       const read = readPage(content.items, number - 1, text.length)
       text += read.text
+      pageText.push(read.raw)
       runs.push(...read.runs)
     }
     if (text.trim() === '') fail('Deze PDF heeft geen tekst. Een scan of foto van een pagina wordt niet gelezen.')
-    return { bytes: bytes.slice(), text, runs, pages: pdf.numPages }
+    return { bytes: bytes.slice(), text, runs, pages: pdf.numPages, pageText }
   } catch (cause) {
     if (cause instanceof Error && cause.name === 'ReadError') throw cause
     throw new Error(openError(cause))
@@ -59,24 +87,49 @@ export async function redactPdf(source: PdfSource, ranges: readonly Range[], onP
   const merged = checkedRanges(source.text, ranges)
   const current = await loadPdf(source.bytes)
   if (current.text !== source.text || current.pages !== source.pages) unsafePdf()
+  // Values that must never reach a copied page in an annotation or form field.
+  const secrets = merged.map(({ start, end }) => squash(source.text.slice(start, end))).filter(Boolean)
   const task = openPdf(current.bytes)
   try {
     const pdf = await task.promise
     const out = await PDFDocument.create()
+    let font: PDFFont | null = null
+    let original: PDFDocument | null = null
+    try {
+      original = await PDFDocument.load(current.bytes.slice())
+    } catch {
+      original = null
+    }
     const checks: PageCheck[] = []
     for (let index = 0; index < current.pages; index += 1) {
       onPage?.(index + 1, current.pages)
       const runs = current.runs.filter((run) => run.page === index)
       const marked = runs.some((run) => merged.some((range) => range.start < run.end && range.end > run.start && /\S/u.test(run.text.slice(Math.max(0, range.start - run.start), Math.min(run.text.length, range.end - run.start)))))
-      const image = await paintPage(pdf, index, marked ? textUnits(runs, merged) : null)
-      checks.push(image.check)
-      // Do not copy any original PDF pages or their resources, even on an
-      // unmarked page: resources can be shared with a marked page.
-      const embedded = await out.embedPng(image.bytes)
-      const page = out.addPage([image.width, image.height])
-      page.drawImage(embedded, { x: 0, y: 0, width: image.width, height: image.height })
+      // A page without a bar has nothing to hide, so hand it over untouched:
+      // content stream, fonts, links and text layer stay exactly as they were.
+      if (!marked && original) {
+        try {
+          if (await safeToCopy(pdf, index, secrets)) {
+            const [page] = await out.copyPages(original, [index])
+            out.addPage(page)
+            checks.push({ copied: true, text: current.pageText[index] })
+            continue
+          }
+        } catch {
+          original = null
+        }
+      }
+      const painted = await paintPage(pdf, index, marked ? textUnits(runs, merged) : null, marked)
+      const embedded = await out.embedPng(painted.bytes)
+      const page = out.addPage([painted.width, painted.height])
+      page.drawImage(embedded, { x: 0, y: 0, width: painted.width, height: painted.height })
+      if (painted.glyphs.length && !font) font = await out.embedFont(StandardFonts.Helvetica)
+      const layer = font ? writeLayer(page, font, painted.glyphs, painted) : ''
+      // Keep only page geometry here: the page image must not stay in memory.
+      const { bytes: image, glyphs: _glyphs, ...geometry } = painted
+      checks.push({ copied: false, ...geometry, layer })
     }
-    if (!checks.some((check) => check.marks.length)) unsafePdf()
+    if (!checks.some((check) => !check.copied && check.marks.length)) unsafePdf()
     const bytes = await out.save()
     const previews = await verifyExport(bytes, checks)
     return { bytes, previews }
@@ -103,6 +156,7 @@ function openPdf(bytes: Uint8Array) {
 
 function readPage(items: readonly unknown[], page: number, base: number) {
   let text = ''
+  let raw = ''
   const runs: PdfRun[] = []
   let previous: { x: number; y: number; width: number; height: number; text: string; upright: boolean } | null = null
   for (const item of items) {
@@ -112,6 +166,7 @@ function readPage(items: readonly unknown[], page: number, base: number) {
       if (previous && matrix && gap(previous, item, matrix[4], matrix[5])) text += ' '
       const start = base + text.length
       text += item.str
+      raw += item.str
       // Keep every text item, even if it lacks reliable geometry.
       runs.push({ page, start, end: base + text.length, text: item.str, dir: item.dir })
       previous = matrix
@@ -127,10 +182,11 @@ function readPage(items: readonly unknown[], page: number, base: number) {
     }
     if (item.hasEOL) {
       text += '\n'
+      raw += '\n'
       previous = null
     }
   }
-  return { text, runs }
+  return { text, runs, raw }
 }
 
 function isText(item: unknown): item is PdfText {
@@ -159,6 +215,31 @@ function numbers(item: PdfText) {
 
 type Pdf = Awaited<ReturnType<typeof openPdf>['promise']>
 
+/**
+ * A page may only be copied when nothing attached to it can still carry a
+ * redacted value. Annotations, link targets and form fields are not part of
+ * the text layer, so PDF.js would not report them.
+ */
+async function safeToCopy(pdf: Pdf, index: number, secrets: readonly string[]) {
+  if (!secrets.length) return true
+  const page = await pdf.getPage(index + 1)
+  const annotations = await page.getAnnotations()
+  if (!annotations.length) return true
+  const haystack = squash(stringsOf(annotations).join('\n'))
+  return !secrets.some((secret) => haystack.includes(secret))
+}
+
+function stringsOf(value: unknown, depth = 0, out: string[] = []) {
+  if (out.length >= 400 || depth > 3) return out
+  if (typeof value === 'string') {
+    out.push(value)
+    return out
+  }
+  if (typeof value !== 'object' || value === null) return out
+  for (const item of Array.isArray(value) ? value : Object.values(value)) stringsOf(item, depth + 1, out)
+  return out
+}
+
 function pageCanvas(width: number, height: number) {
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.ceil(width))
@@ -170,7 +251,7 @@ function pageCanvas(width: number, height: number) {
   return { canvas, context }
 }
 
-async function paintPage(pdf: Pdf, index: number, units: ReturnType<typeof textUnits> | null) {
+async function paintPage(pdf: Pdf, index: number, units: ReturnType<typeof textUnits> | null, marked: boolean) {
   const page = await pdf.getPage(index + 1)
   const base = page.getViewport({ scale: 1 })
   const scale = Math.min(2, Math.sqrt(2_400_000 / Math.max(base.width * base.height, 1)))
@@ -178,10 +259,12 @@ async function paintPage(pdf: Pdf, index: number, units: ReturnType<typeof textU
   const { canvas, context } = pageCanvas(viewport.width, viewport.height)
   const tracker = units ? trackGlyphs(context, units, OPS.showText, OPS.setTextRenderingMode) : null
   let marks: PixelRect[] = []
+  let glyphs: LayerGlyph[] = []
   try {
     await page.render({ canvas, canvasContext: context, viewport, annotationMode: 0, operationsFilter: tracker?.observe }).promise
-    if (tracker) marks = tracker.finish()
+    if (tracker) ({ marks, glyphs } = tracker.finish())
     tracker?.dispose()
+    if (marked && !marks.length) unsafePdf()
     context.setTransform(1, 0, 0, 1, 0, 0)
     context.globalAlpha = 1
     context.globalCompositeOperation = 'source-over'
@@ -191,12 +274,74 @@ async function paintPage(pdf: Pdf, index: number, units: ReturnType<typeof textU
     for (const rect of marks) context.fillRect(rect.x, rect.y, rect.w, rect.h)
     verifyBlack(context, marks)
     const bytes = await canvasPng(canvas)
-    return { bytes, width: base.width, height: base.height, check: { marks, scale, pixelWidth: canvas.width, pixelHeight: canvas.height } }
+    return {
+      bytes,
+      marks,
+      glyphs,
+      scale,
+      width: base.width,
+      height: base.height,
+      pixelWidth: canvas.width,
+      pixelHeight: canvas.height,
+    }
   } finally {
     tracker?.dispose()
     canvas.width = 0
     canvas.height = 0
   }
+}
+
+type LayerItem = { text: string; x: number; y: number; size: number }
+
+/**
+ * Put the retained characters back as invisible text (text rendering mode 3)
+ * so search, copy and screen readers still find everything that was not
+ * redacted. The redacted characters are not in the export at all: they never
+ * reached the canvas and they are not in this layer.
+ *
+ * The layer is a best effort on top of a page image that is already safe: when
+ * a glyph cannot be placed or encoded, the page simply stays an image without
+ * a text layer.
+ */
+function writeLayer(page: PDFPage, font: PDFFont, glyphs: readonly LayerGlyph[], geometry: Geometry) {
+  const sx = geometry.width / geometry.pixelWidth
+  const sy = geometry.height / geometry.pixelHeight
+  const items: LayerItem[] = []
+  let previous: LayerGlyph | null = null
+  let item: LayerItem | null = null
+  for (const glyph of glyphs) {
+    const x = glyph.x * sx
+    const y = geometry.height - glyph.y * sy
+    const size = glyph.em * sy
+    if (![x, y, size].every(Number.isFinite) || size < 0.5 || size > 1000) return ''
+    const joins = item !== null
+      && previous !== null
+      && previous.op === glyph.op
+      && Math.abs(previous.y - glyph.y) <= 0.5
+      && Math.abs(glyph.x - (previous.x + previous.advance)) <= Math.max(0.5, glyph.em * 0.12)
+      && Math.abs(item.size - size) <= Math.max(0.2, size * 0.01)
+    if (joins && item) item.text += glyph.text
+    else {
+      item = { text: glyph.text, x, y, size }
+      items.push(item)
+    }
+    previous = glyph
+  }
+  if (!items.length) return ''
+  const key = page.node.newFontDictionary(font.name, font.ref)
+  const operators = [pushGraphicsState(), beginText(), setTextRenderingMode(TextRenderingMode.Invisible)]
+  const texts: string[] = []
+  for (const current of items) {
+    try {
+      operators.push(setFontAndSize(key, current.size), setTextMatrix(1, 0, 0, 1, current.x, current.y), showText(font.encodeText(current.text)))
+    } catch {
+      return ''
+    }
+    texts.push(current.text)
+  }
+  operators.push(endText(), popGraphicsState())
+  page.pushOperators(...operators)
+  return texts.join('')
 }
 
 /** Inspect the bytes that will actually be downloaded, not the text preview. */
@@ -211,7 +356,14 @@ async function verifyExport(bytes: Uint8Array, checks: readonly PageCheck[]) {
       const page = await pdf.getPage(index + 1)
       const check = checks[index]
       const content = await page.getTextContent()
-      if (content.items.some((item) => isText(item) && item.str.trim())) unsafePdf()
+      const text = squash(textOf(content.items))
+      if (check.copied) {
+        // Untouched page: the text must have travelled over unchanged.
+        if (text !== squash(check.text)) unsafePdf()
+        continue
+      }
+      // Painted page: the only text may be the invisible layer we wrote.
+      if (text !== squash(check.layer)) unsafePdf()
       if (!check.marks.length) continue
       const viewport = page.getViewport({ scale: check.scale })
       const { canvas, context } = pageCanvas(viewport.width, viewport.height)
@@ -231,6 +383,17 @@ async function verifyExport(bytes: Uint8Array, checks: readonly PageCheck[]) {
   } finally {
     await task.destroy().catch(() => undefined)
   }
+}
+
+function textOf(items: readonly unknown[]) {
+  let text = ''
+  for (const item of items) if (isText(item)) text += item.str
+  return text
+}
+
+/** Whitespace in an extracted text layer depends on the reader, not on us. */
+function squash(value: string) {
+  return value.replace(/\s+/gu, '')
 }
 
 function canvasPng(canvas: HTMLCanvasElement) {
