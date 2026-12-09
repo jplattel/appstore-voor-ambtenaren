@@ -37,6 +37,7 @@ Set the store name and public URL in `site.json` before you publish. Every foote
 npm run dev
 npm run create-app -- <slug> --title "Name" --description "One sentence."
 npm run bump -- --patch --all
+npm run contributors
 npm run build
 ```
 
@@ -45,6 +46,8 @@ npm run build
 `npm run create-app` adds `apps/<slug>/`. The slug matches `[a-z0-9-]+`. `--title` and `--description` are optional.
 
 `npm run bump` raises the version in `apps/<slug>/app.json`. Use `--patch`, `--minor` or `--major`, then `--all` or the slugs. A change in `src/base.css` lands in every built app, so that change needs `--patch --all`.
+
+`npm run contributors` rewrites the contributor table in this file from the `contributors` fields in `apps/*/app.json`. Add `--check` to fail instead of writing, which is what CI does.
 
 `npm run build` writes `dist/` and checks that every page is self-contained. It also writes `dist/apps/<slug>.html.sha256`. The store lists the same SHA-256. Check a download with:
 
@@ -145,3 +148,13 @@ JSON
 
 Or tick the same boxes in Settings → Branches → `main`. `required_approving_review_count` is `0` so you can merge your own pull request; raise it when someone else works on the repository. If the API answers `Upgrade to GitHub Pro or make this repository public`, the plan does not include protection yet; the deploy check above is then the backstop.
 
+
+## Contributors
+
+The people who built or improved an app, with the app they worked on. The list comes from the `contributors` field in `apps/<slug>/app.json`: the same names appear in the cog of that app. `npm run contributors` rewrites the table below; CI fails when it is out of date.
+
+<!-- contributors:start -->
+
+Nobody is listed here yet. Add `contributors` to `apps/<slug>/app.json`, for example `"contributors": ["Name"]`, and this table fills itself.
+
+<!-- contributors:end -->
