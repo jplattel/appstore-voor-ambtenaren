@@ -52,13 +52,14 @@ function readPages(pages) {
     if (typeof page.label !== 'string' || page.label.trim() === '') {
       throw new Error(`${where} needs a label`)
     }
-    if (page.kind !== undefined && page.kind !== 'apps' && page.kind !== 'idea' && page.kind !== 'graph') {
-      throw new Error(`${where} kind must be "apps", "idea" or "graph"`)
+    const kinds = ['apps', 'idea', 'graph', 'contributors']
+    if (page.kind !== undefined && !kinds.includes(page.kind)) {
+      throw new Error(`${where} kind must be one of ${kinds.map((kind) => `"${kind}"`).join(', ')}`)
     }
     if (page.digests !== undefined && typeof page.digests !== 'boolean') {
       throw new Error(`${where} digests must be true or false`)
     }
-    if (page.kind === undefined || page.kind === 'graph') {
+    if (page.kind === undefined || page.kind === 'graph' || page.kind === 'contributors') {
       if (typeof page.heading !== 'string' || page.heading.trim() === '') {
         throw new Error(`${where} needs a heading`)
       }

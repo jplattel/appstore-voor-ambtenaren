@@ -421,9 +421,10 @@ export function App() {
         {/* De apps-pagina staat hierboven en hoort bij de state van deze pagina.
             De overige panelen komen uit `site.json`, in dezelfde volgorde als de
             balk. `kind: 'idea'` is het formulier; `kind: 'graph'` zijn de
-            verbindingen tussen de apps, met een kaart en een lijst; elk ander
-            paneel is tekst met een kop, alinea's en eventueel de
-            vingerafdrukken uit de build. */}
+            verbindingen tussen de apps, met een kaart en een lijst;
+            `kind: 'contributors'` zijn de mensen achter de apps, uit de
+            `contributors` in elke app.json; elk ander paneel is tekst met een
+            kop, alinea's en eventueel de vingerafdrukken uit de build. */}
         {pages
           .filter((page) => page.kind !== 'apps')
           .map((page) => (
@@ -437,6 +438,14 @@ export function App() {
             >
               {page.kind === 'idea' ? (
                 <IdeaForm repo={site.github} email={site.email} seed={ideaSeed} />
+              ) : page.kind === 'contributors' ? (
+                <section class={`panel ${page.id}`}>
+                  <h2>{page.heading}</h2>
+                  {(page.paragraphs ?? []).map((text, index) => (
+                    <p key={`${page.id}-${index}`}>{text}</p>
+                  ))}
+                  <Contributors apps={apps} onOpen={noteRecent} />
+                </section>
               ) : page.kind === 'graph' ? (
                 <section class={`panel ${page.id}`}>
                   <h2>{page.heading}</h2>
@@ -507,6 +516,47 @@ function countLabel(shown: number, total: number) {
 /* De titel en de knop Openen wijzen naar dezelfde plek: in de ontwikkelserver
    naar de map van de app, in de gebouwde winkel naar het losse HTML-bestand.
    Eén functie, zodat de twee nooit uit elkaar lopen. */
+/* De mensen achter de apps, uit `contributors` in elke app.json. Dezelfde
+   namen staan in het tandwiel van de app en in de README van de repository,
+   zodat er één bron is voor wie waaraan werkte. */
+function Contributors({ apps, onOpen }: { apps: StoreApp[]; onOpen: (slug: string) => void }) {
+  const byName = new Map<string, StoreApp[]>()
+  for (const app of apps) {
+    for (const name of app.contributors ?? []) {
+      byName.set(name, [...(byName.get(name) ?? []), app])
+    }
+  }
+  const people = [...byName].sort(([left], [right]) => left.localeCompare(right, 'nl'))
+  if (people.length === 0) {
+    return <p class="meta">De namen staan hier zodra een app ze in zijn app.json noemt.</p>
+  }
+  return (
+    <ul class="contributors">
+      {people.map(([name, worked]) => (
+        <li key={name}>
+          <h3>
+            {name}
+            <span class="version">{worked.length === 1 ? '1 app' : `${worked.length} apps`}</span>
+          </h3>
+          <p>
+            {worked
+              .slice()
+              .sort((left, right) => left.title.localeCompare(right.title, 'nl'))
+              .map((app, index) => (
+                <span key={app.slug}>
+                  {index > 0 ? ', ' : ''}
+                  <a class="app-title-link" href={appHref(app)} onClick={() => onOpen(app.slug)}>
+                    {app.title}
+                  </a>
+                </span>
+              ))}
+          </p>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function appHref(app: { slug: string }) {
   return import.meta.env.DEV ? `/apps/${app.slug}/` : `./apps/${app.slug}.html`
 }
