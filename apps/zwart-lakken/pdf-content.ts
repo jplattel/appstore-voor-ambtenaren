@@ -185,6 +185,11 @@ export function operators(tokens: readonly Token[]): Operation[] {
   return result
 }
 
+/** The decoded content streams of one page, joined as the PDF spec says. */
+export function contentBytes(pdf: PDFDocument, pageIndex: number): Uint8Array {
+  return join(readContent(pdf, pageIndex).flatMap((part, index) => index === 0 ? [part] : [new Uint8Array([0x0a]), part]))
+}
+
 /** The decoded content streams of one page, in order. */
 export function readContent(pdf: PDFDocument, pageIndex: number): Uint8Array[] {
   const contents = pdf.getPage(pageIndex).node.Contents()
@@ -200,7 +205,7 @@ export function writeContent(pdf: PDFDocument, pageIndex: number, parts: readonl
   page.node.set(PDFName.of('Contents'), pdf.context.register(stream))
 }
 
-function streamBytes(pdf: PDFDocument, value: PDFObject | undefined) {
+export function streamBytes(pdf: PDFDocument, value: PDFObject | undefined) {
   const stream = pdf.context.lookup(value)
   if (!(stream instanceof PDFRawStream)) contentFailed('Deze paginastream kan niet worden gelezen.')
   try {

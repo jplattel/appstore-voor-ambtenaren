@@ -43,6 +43,9 @@ jobs:
       - name: Zwart lakken content stream tests
         run: node --experimental-strip-types scripts/test-zwart-lakken-content.mjs
 
+      - name: Zwart lakken text engine tests
+        run: node --experimental-strip-types scripts/test-zwart-lakken-text.mjs
+
       - name: Zwart lakken browser regressions
         run: node scripts/test-zwart-lakken-browser.mjs
 

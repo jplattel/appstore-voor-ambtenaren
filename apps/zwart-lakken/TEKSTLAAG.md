@@ -73,10 +73,34 @@ Faalt een van beide op een pagina, dan valt die pagina terug op B. C mag nooit
 
 | bestand | inhoud | fase |
 | --- | --- | --- |
-| `pdf-content.ts` | tokenizer, operator-groepering, content streams lezen/schrijven | 1 |
-| `pdf-text.ts` | breedtes, CMaps, tekst-state-machine → glyphs met positie en teken | 2 |
+| `pdf-content.ts` | tokenizer, operator-groepering, content streams lezen/schrijven | 1, klaar |
+| `pdf-text.ts` | breedtes, CMaps, tekst-state-machine → glyphs met positie en teken | 2, klaar |
 | `pdf-redact.ts` | uitlijnen op de app-tekst, herschrijven, balken, poorten | 3 |
 | `pdf.ts` | orkestratie: per pagina C proberen, anders B; controle na opslaan | 3 |
+
+### Wat de motor nu oplevert
+
+`readPageText(pdf, pagina)` geeft per glyph het teken, de oorsprong in user
+space (rise inbegrepen), de visuele breedte, de zetting-afstand, de effectieve
+fontgrootte, de horizontale schaal en de tekstmatrix, plus `blockers`. Op de
+Chromium-fixture en op een `TJ`-fixture met `Tc`, `Tw`, `Tz`, `'` en `"`
+komen positie, transform en glyph-breedte overeen met PDF.js (0,5 pt voor
+posities, 0,02 op de breedte in duizendsten van een em).
+
+Twee dingen die daarbij bleken:
+
+- **De item-breedte van PDF.js is geen betrouwbare maat.** PDF.js verdeelt tekst
+  in items op basis van witruimte-heuristiek en zet soms een spatie tussen twee
+  items waar geen glyph voor is. De vergelijking gaat daarom per glyph tegen de
+  operator-list, niet per tekst-item.
+- **Standaard-14 lettertypen hebben vaak geen `/Widths`.** Hun breedtes zitten in
+  de viewer. Zo'n pagina krijgt de blocker `font-without-widths` en wordt
+  geschilderd; de tekst wordt wel gewoon uitgelezen.
+
+Blockers die de motor nu meldt: `form-xobject`, `actual-text`,
+`font-without-widths`. Een lettertype dat helemaal niet te modelleren is
+(Type3, een onbekende CMap, geen teken-mapping) laat `readPageText` falen met
+een `ContentError`; de aanroeper valt dan terug op schilderen.
 
 ## Poorten: wanneer een pagina niet in aanmerking komt
 
