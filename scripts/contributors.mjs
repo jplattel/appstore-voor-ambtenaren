@@ -5,8 +5,9 @@ import { discoverApps } from './discover.mjs'
 
 /**
  * Rewrites the contributor list in README.md from the `contributors` fields in
- * apps/<slug>/app.json, so the README and the cog in every app tell the same
- * story. Run with --check to fail instead of writing, which is what CI does.
+ * apps/<slug>/app.json, so the README, the cog in every app and the Bijdragers
+ * tab of the store tell the same story. Run with --check to fail instead of
+ * writing, which is what CI does.
  */
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')

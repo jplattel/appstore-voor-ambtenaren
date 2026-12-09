@@ -37,6 +37,16 @@
       ]
     },
     {
+      "id": "bijdragers",
+      "label": "Bijdragers",
+      "kind": "contributors",
+      "heading": "Wie bouwden deze apps",
+      "paragraphs": [
+        "Deze apps zijn gemaakt door mensen die het werk van alledag kennen. De namen hieronder komen uit de gegevens van elke app: wie een app bouwde of verbeterde, staat ook in het tandwiel van die app en in de README van de repository.",
+        "Mis je iemand, of wil je zelf een app bijdragen? Gebruik het tabblad Idee."
+      ]
+    },
+    {
       "id": "security",
       "label": "Beveiliging",
       "heading": "Controleren of een bestand klopt",

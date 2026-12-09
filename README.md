@@ -151,7 +151,7 @@ Or tick the same boxes in Settings → Branches → `main`. `required_approving_
 
 ## Contributors
 
-The people who built or improved an app, with the app they worked on. The list comes from the `contributors` field in `apps/<slug>/app.json`: the same names appear in the cog of that app. `npm run contributors` rewrites the table below; CI fails when it is out of date.
+The people who built or improved an app, with the app they worked on. The list comes from the `contributors` field in `apps/<slug>/app.json`: the same names appear in the cog of that app and in the Bijdragers tab of the store. `npm run contributors` rewrites the table below; CI fails when it is out of date.
 
 <!-- contributors:start -->
 

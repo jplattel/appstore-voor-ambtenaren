@@ -960,6 +960,40 @@ button.tag-toggle[aria-expanded='true'] .tag-caret {
   font-variant-numeric: tabular-nums;
 }
 
+/* Een bijdrager heeft geen kaartbeeld en geen acties, dus één kolom met de
+   naam, het aantal apps en de apps als gewone links. */
+.contributors {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contributors li {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--panel);
+}
+
+.contributors h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  /* De rest van de winkel zet koppen in kapitalen; een naam houdt zijn eigen
+     schrijfwijze. */
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.contributors h3 .version {
+  margin-left: 0.5rem;
+}
+
+.contributors p {
+  margin: 0.35rem 0 0;
+}
+
 /* De vingerafdrukken zitten achter een dichte klep: zichtbaar voor wie ze
    zoekt, uit de weg voor iedereen die er niets mee doet. */
 .digests-more {
