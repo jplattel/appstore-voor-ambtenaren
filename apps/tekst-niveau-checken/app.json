@@ -1,6 +1,7 @@
 {
   "title": "Tekstniveau checken",
   "description": "Kijk hoe eenvoudig een tekst leest: zinslengte, lange woorden en ambtelijk taalgebruik.",
-  "version": "1.4.1",
+  "version": "1.4.2",
+  "contributors": ["Joost Plattel"],
   "tags": ["Tekst", "Controleren"]
 }

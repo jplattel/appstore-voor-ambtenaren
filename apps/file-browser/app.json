@@ -1,6 +1,7 @@
 {
   "title": "Mappen inspecteren",
   "description": "Bekijk een map die je neerzet. Zoek op paden, bewaar favorieten, exporteer de lijst en sla een zip op.",
-  "version": "1.4.1",
+  "version": "1.4.2",
+  "contributors": ["Joost Plattel"],
   "tags": ["Bestanden"]
 }

@@ -155,6 +155,7 @@ The people who built or improved an app, with the app they worked on. The list c
 
 <!-- contributors:start -->
 
-Nobody is listed here yet. Add `contributors` to `apps/<slug>/app.json`, for example `"contributors": ["Name"]`, and this table fills itself.
+- **EAI**: [Zwart lakken](apps/zwart-lakken/)
+- **Joost Plattel**: [Achtergrond verwijderen](apps/remove-background/), [Afbeelding bewerken](apps/edit-image/), [Afbeeldingen extraheren](apps/extract-images/), [Afbeeldingen omzetten](apps/convert-images/), [Afbeeldingen verkleinen](apps/resize-images/), [Bestanden hernoemen](apps/file-renamer/), [Bingokaart](apps/bingokaart/), [Chat](apps/chat/), [CSV bekijken](apps/view-csv/), [Documenten omzetten](apps/convert-documents/), [Dubbele bestanden](apps/dubbele-bestanden/), [Gegevens verbergen](apps/verberg-gegevens/), [Grafieken uit Excel](apps/grafieken-uit-excel/), [Handtekening maken](apps/handtekening/), [Leren typen](apps/leren-typen/), [Mappen inspecteren](apps/file-browser/), [Markdown bewerken](apps/markdown/), [Mbox naar Markdown](apps/mbox-naar-markdown/), [Mbox-statistieken](apps/mbox-statistieken/), [Metadata van foto's](apps/foto-metadata/), [Nummers controleren](apps/check-numbers/), [PDF als concept](apps/pdf-concept/), [PDF bewerken](apps/edit-pdf/), [PDF naar afbeeldingen](apps/pdf-naar-afbeelding/), [PDF tekenen](apps/pdf-tekenen/), [PDF verkleinen](apps/pdf-verkleinen/), [Presentatie maken](apps/presentatie/), [QR-code maken](apps/qr-code/), [Sneltoetsen](apps/sneltoetsen/), [Tekst vervangen](apps/koppelingen-herstellen/), [Teksten vergelijken](apps/compare-texts/), [Tekstniveau checken](apps/tekst-niveau-checken/), [Zwart lakken](apps/zwart-lakken/)
 
 <!-- contributors:end -->
