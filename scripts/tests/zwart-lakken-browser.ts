@@ -184,22 +184,29 @@ async function main() {
     assert(exported.content.items.length === 0, 'Rotated text was placed on an axis-aligned baseline')
     assert(countPixels(exported.context, 0, 0, exported.context.canvas.width, exported.context.canvas.height, isBlack) > 30, 'No black marks')
   })
-  await test('PDF from a browser print keeps working: CID subset without spaces', async () => {
-    // Type0 / Identity-H with an embedded subset. PDF.js paints nothing for the
-    // space glyph (it is not in the subset), so the export used to refuse this
-    // document outright.
+  await test('PDF from a browser print is redacted in place and keeps its text layer', async () => {
+    // Type0 / Identity-H met een ingebedde subset: de pagina wordt herschreven,
+    // niet geschilderd. Alleen de gekozen glyphs verdwijnen uit de stream.
     const bytes = decode(printedPdf)
     const source = await loadPdf(bytes)
-    assert(source.pages === 2, 'Fixture should have two pages')
     const prepared = await redactPdf(source, selection(source.text, 'Jan Jansen'))
+    const before = await raster(bytes, 1)
     const one = await raster(prepared.bytes, 1)
     const two = await raster(prepared.bytes, 2)
+    assert(prepared.rewritten === 1 && prepared.painted === 0, 'expected the page to be rewritten, not painted: ' + JSON.stringify({ rewritten: prepared.rewritten, painted: prepared.painted }))
+    assert(prepared.previews.length === 1 && prepared.previews[0].page === 1, 'expected one preview')
     const redacted = textOf(one.content)
     assert(!flat(redacted).includes('JanJansen'), 'Name survived in the text layer')
-    assert(flat(redacted).includes('Besluitopaanvraag'), 'Painted page lost its other text')
-    assert(flat(redacted).includes('2024-000123'), 'Painted page lost the adjacent table cell')
+    assert(flat(redacted).includes('Besluitopaanvraag'), 'Rewritten page lost its other text')
+    assert(flat(redacted).includes('2024-000123'), 'Rewritten page lost the adjacent table cell')
+    // De tekstlaag is de originele: de eerste glyph staat nog exact waar hij stond.
+    const first = one.content.items.find(item => 'str' in item && item.str.trim())
+    const original = before.content.items.find(item => 'str' in item && item.str.trim())
+    assert(first && original, 'missing text items')
+    const round = (values: number[]) => values.map(value => Math.round(value * 100) / 100).join(',')
+    assert(round(first.transform) === round(original.transform), 'text layer geometry changed: ' + round(first.transform) + ' vs ' + round(original.transform))
     assert(countPixels(one.context, 0, 0, one.context.canvas.width, one.context.canvas.height, isBlack) > 500, 'No black bars')
-    // The untouched page is copied, so its text layer is the original one.
+    // De pagina zonder balk is ongewijzigd overgenomen.
     assert(textOf(two.content) === source.pageText[1], 'Untouched page text changed: ' + JSON.stringify(textOf(two.content)))
   })
   await test('PDF non-fill rendering mode rejected', async () => {

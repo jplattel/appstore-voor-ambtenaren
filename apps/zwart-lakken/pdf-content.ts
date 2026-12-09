@@ -1,4 +1,4 @@
-import { PDFArray, PDFName, PDFRawStream, decodePDFRawStream, type PDFDocument, type PDFObject } from 'pdf-lib'
+import { PDFArray, PDFName, PDFRawStream, decodePDFRawStream, type PDFDocument, type PDFObject, type PDFPage } from 'pdf-lib'
 
 /**
  * Just enough PDF content-stream syntax to find and rewrite text operators.
@@ -200,7 +200,10 @@ export function readContent(pdf: PDFDocument, pageIndex: number): Uint8Array[] {
 
 /** Replace the content of one page with a single (Flate) stream. */
 export function writeContent(pdf: PDFDocument, pageIndex: number, parts: readonly Uint8Array[]): void {
-  const page = pdf.getPage(pageIndex)
+  writePageContent(pdf, pdf.getPage(pageIndex), parts)
+}
+
+export function writePageContent(pdf: PDFDocument, page: PDFPage, parts: readonly Uint8Array[]): void {
   const stream = pdf.context.flateStream(join(parts))
   page.node.set(PDFName.of('Contents'), pdf.context.register(stream))
 }

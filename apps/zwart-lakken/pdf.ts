@@ -13,10 +13,13 @@ import {
   type PDFFont,
   type PDFPage,
 } from 'pdf-lib'
-import { getDocument, OPS, VerbosityLevel } from 'pdfjs-dist'
+import { getDocument, OPS, VerbosityLevel, type PageViewport } from 'pdfjs-dist'
 import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs'
+import { writePageContent } from './pdf-content'
 import { type Range } from './paint'
 import { checkedRanges, textUnits, trackGlyphs, unsafePdf, verifyBlack, type LayerGlyph, type PixelRect, type TextRun } from './pdf-glyphs'
+import { redactPageText, type Bar } from './pdf-redact'
+import { readPageText } from './pdf-text'
 
 globalThis.pdfjsWorker = { WorkerMessageHandler }
 
@@ -45,13 +48,15 @@ export type PdfSource = {
 type Geometry = { width: number; height: number; pixelWidth: number; pixelHeight: number }
 
 /**
- * A copied page keeps its original content stream and text layer. A painted
- * page is an image plus an invisible text layer holding every character that
- * was not redacted.
+ * A copied page keeps its original content stream and text layer. A rewritten
+ * page keeps them too: only the selected glyphs are cut out and covered by a
+ * vector bar. A painted page is an image plus an invisible text layer holding
+ * every character that was not redacted.
  */
 type PageCheck =
-  | { copied: true; text: string }
-  | ({ copied: false; marks: PixelRect[]; layer: string; scale: number } & Geometry)
+  | { kind: 'copied'; text: string }
+  | { kind: 'rewritten'; text: string; bars: Bar[] }
+  | ({ kind: 'painted'; marks: PixelRect[]; layer: string; scale: number } & Geometry)
 
 export type PdfPreview = { page: number; image: string }
 
@@ -101,25 +106,44 @@ export async function redactPdf(source: PdfSource, ranges: readonly Range[], onP
       original = null
     }
     const checks: PageCheck[] = []
+    let rewritten = 0
+    let paintedPages = 0
     for (let index = 0; index < current.pages; index += 1) {
       onPage?.(index + 1, current.pages)
       const runs = current.runs.filter((run) => run.page === index)
       const marked = runs.some((run) => merged.some((range) => range.start < run.end && range.end > run.start && /\S/u.test(run.text.slice(Math.max(0, range.start - run.start), Math.min(run.text.length, range.end - run.start)))))
+      const copyable = original ? await safeToCopy(pdf, index, secrets) : false
       // A page without a bar has nothing to hide, so hand it over untouched:
       // content stream, fonts, links and text layer stay exactly as they were.
-      if (!marked && original) {
+      if (!marked && original && copyable) {
         try {
-          if (await safeToCopy(pdf, index, secrets)) {
-            const [page] = await out.copyPages(original, [index])
-            out.addPage(page)
-            checks.push({ copied: true, text: current.pageText[index] })
-            continue
-          }
+          const [page] = await out.copyPages(original, [index])
+          out.addPage(page)
+          checks.push({ kind: 'copied', text: current.pageText[index] })
+          continue
         } catch {
           original = null
         }
       }
+      // A page with a bar is rewritten in place when that is safe: only the
+      // selected glyphs leave the content stream, everything else stays.
+      if (marked && original && copyable) {
+        const redaction = rewrite(original, index, runs, merged)
+        if (redaction) {
+          try {
+            const [page] = await out.copyPages(original, [index])
+            out.addPage(page)
+            writePageContent(out, page, [redaction.content])
+            checks.push({ kind: 'rewritten', text: redaction.text, bars: redaction.bars })
+            rewritten += 1
+            continue
+          } catch {
+            original = null
+          }
+        }
+      }
       const painted = await paintPage(pdf, index, marked ? textUnits(runs, merged) : null, marked)
+      paintedPages += 1
       const embedded = await out.embedPng(painted.bytes)
       const page = out.addPage([painted.width, painted.height])
       page.drawImage(embedded, { x: 0, y: 0, width: painted.width, height: painted.height })
@@ -127,17 +151,28 @@ export async function redactPdf(source: PdfSource, ranges: readonly Range[], onP
       const layer = font ? writeLayer(page, font, painted.glyphs, painted) : ''
       // Keep only page geometry here: the page image must not stay in memory.
       const { bytes: image, glyphs: _glyphs, ...geometry } = painted
-      checks.push({ copied: false, ...geometry, layer })
+      checks.push({ kind: 'painted', ...geometry, layer })
     }
-    if (!checks.some((check) => !check.copied && check.marks.length)) unsafePdf()
+    if (!checks.some((check) => check.kind === 'rewritten' || (check.kind === 'painted' && check.marks.length))) unsafePdf()
     const bytes = await out.save()
-    const previews = await verifyExport(bytes, checks)
-    return { bytes, previews }
+    const previews = await verifyExport(bytes, current.bytes, checks)
+    return { bytes, previews, rewritten, painted: paintedPages }
   } catch (cause) {
     if (cause instanceof Error && cause.name === 'ReadError') throw cause
     throw new Error('Kon de PDF niet betrouwbaar gelakt opslaan. Er is geen bestand opgeslagen.')
   } finally {
     await task.destroy().catch(() => undefined)
+  }
+}
+
+/** Rewrite a page in place, or null when it has to be painted instead. */
+function rewrite(pdf: PDFDocument, index: number, runs: readonly PdfRun[], merged: readonly Range[]) {
+  try {
+    return redactPageText(readPageText(pdf, index), runs, merged)
+  } catch {
+    // ContentError: an unsupported font, a blocker, or text that does not line
+    // up with the selection. Painting the page is still safe.
+    return null
   }
 }
 
@@ -344,26 +379,55 @@ function writeLayer(page: PDFPage, font: PDFFont, glyphs: readonly LayerGlyph[],
   return texts.join('')
 }
 
+function verificationFailed(): never {
+  return fail('De controle van het exportbestand is niet gelukt. Er is geen bestand opgeslagen.')
+}
+
 /** Inspect the bytes that will actually be downloaded, not the text preview. */
-async function verifyExport(bytes: Uint8Array, checks: readonly PageCheck[]) {
+async function verifyExport(bytes: Uint8Array, source: Uint8Array, checks: readonly PageCheck[]) {
   const task = openPdf(bytes)
+  const original = openPdf(source)
   const previews: PdfPreview[] = []
   try {
     const pdf = await task.promise
+    const before = await original.promise
     const attachments = await pdf.getAttachments()
-    if (pdf.numPages !== checks.length || (attachments && Object.keys(attachments).length)) unsafePdf()
+    if (pdf.numPages !== checks.length || before.numPages !== checks.length || (attachments && Object.keys(attachments).length)) unsafePdf()
     for (let index = 0; index < checks.length; index++) {
       const page = await pdf.getPage(index + 1)
       const check = checks[index]
       const content = await page.getTextContent()
       const text = squash(textOf(content.items))
-      if (check.copied) {
+      if (check.kind === 'copied') {
         // Untouched page: the text must have travelled over unchanged.
-        if (text !== squash(check.text)) unsafePdf()
+        if (text !== squash(check.text)) verificationFailed()
+        continue
+      }
+      if (check.kind === 'rewritten') {
+        // Rewritten page: the original text minus exactly the removed glyphs,
+        // and outside the bars the page must render exactly as the source.
+        if (text !== squash(check.text)) verificationFailed()
+        const sourcePage = await before.getPage(index + 1)
+        const scale = pageScale(page)
+        const viewport = page.getViewport({ scale })
+        const { canvas, context } = pageCanvas(viewport.width, viewport.height)
+        const previous = pageCanvas(viewport.width, viewport.height)
+        try {
+          if (previous.canvas.width !== canvas.width || previous.canvas.height !== canvas.height) unsafePdf()
+          await sourcePage.render({ canvas: previous.canvas, canvasContext: previous.context, viewport, annotationMode: 0 }).promise
+          await page.render({ canvas, canvasContext: context, viewport, annotationMode: 0 }).promise
+          compareWithSource(context, previous.context, viewport, check.bars)
+          previews.push({ page: index + 1, image: canvas.toDataURL('image/png') })
+        } finally {
+          canvas.width = 0
+          canvas.height = 0
+          previous.canvas.width = 0
+          previous.canvas.height = 0
+        }
         continue
       }
       // Painted page: the only text may be the invisible layer we wrote.
-      if (text !== squash(check.layer)) unsafePdf()
+      if (text !== squash(check.layer)) verificationFailed()
       if (!check.marks.length) continue
       const viewport = page.getViewport({ scale: check.scale })
       const { canvas, context } = pageCanvas(viewport.width, viewport.height)
@@ -372,7 +436,7 @@ async function verifyExport(bytes: Uint8Array, checks: readonly PageCheck[]) {
         await page.render({ canvas, canvasContext: context, viewport, annotationMode: 0 }).promise
         // The PNG is scaled to the original page dimensions. One pixel at
         // the edge may interpolate; its interior must still be opaque black.
-        verifyBlack(context, check.marks, 1)
+        verifyBlack(context, check.marks, 1, verificationFailed)
         previews.push({ page: index + 1, image: canvas.toDataURL('image/png') })
       } finally {
         canvas.width = 0
@@ -381,7 +445,64 @@ async function verifyExport(bytes: Uint8Array, checks: readonly PageCheck[]) {
     }
     return previews
   } finally {
+    await original.destroy().catch(() => undefined)
     await task.destroy().catch(() => undefined)
+  }
+}
+
+function pageScale(page: { getViewport: (options: { scale: number }) => { width: number; height: number } }) {
+  const base = page.getViewport({ scale: 1 })
+  return Math.min(2, Math.sqrt(2_400_000 / Math.max(base.width * base.height, 1)))
+}
+
+/**
+ * The rewritten page must be the source page with the bars painted over it.
+ * Outside the bars it has to be identical, which is also the proof that every
+ * removed glyph sits under a bar.
+ */
+function compareWithSource(
+  context: CanvasRenderingContext2D,
+  source: CanvasRenderingContext2D,
+  viewport: PageViewport,
+  bars: readonly Bar[],
+) {
+  const width = context.canvas.width
+  const height = context.canvas.height
+  const after = context.getImageData(0, 0, width, height).data
+  const before = source.getImageData(0, 0, width, height).data
+  // 1 = inside a bar (must be black), 2 = edge of a bar (skip), 0 = compare.
+  const mask = new Uint8Array(width * height)
+  for (const bar of bars) {
+    const [x1, y1] = viewport.convertToViewportPoint(bar.x, bar.y) as number[]
+    const [x2, y2] = viewport.convertToViewportPoint(bar.x + bar.width, bar.y + bar.height) as number[]
+    const minX = Math.min(x1, x2)
+    const maxX = Math.max(x1, x2)
+    const minY = Math.min(y1, y2)
+    const maxY = Math.max(y1, y2)
+    // Only pixels the bar covers completely may be demanded to be black; a
+    // pixel on the edge is blended with the page and is skipped.
+    const left = Math.ceil(minX)
+    const right = Math.floor(maxX) - 1
+    const top = Math.ceil(minY)
+    const bottom = Math.floor(maxY) - 1
+    for (let y = Math.max(0, Math.floor(minY)); y < Math.min(height, Math.ceil(maxY)); y++) {
+      for (let x = Math.max(0, Math.floor(minX)); x < Math.min(width, Math.ceil(maxX)); x++) {
+        const inside = x >= left && x <= right && y >= top && y <= bottom
+        mask[y * width + x] = inside ? 1 : Math.max(mask[y * width + x], 2)
+      }
+    }
+  }
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const cell = mask[y * width + x]
+      if (cell === 2) continue
+      const at = (y * width + x) * 4
+      if (cell === 1) {
+        if (after[at] > 12 || after[at + 1] > 12 || after[at + 2] > 12 || after[at + 3] !== 255) verificationFailed()
+        continue
+      }
+      if (Math.abs(after[at] - before[at]) > 8 || Math.abs(after[at + 1] - before[at + 1]) > 8 || Math.abs(after[at + 2] - before[at + 2]) > 8) verificationFailed()
+    }
   }
 }
 

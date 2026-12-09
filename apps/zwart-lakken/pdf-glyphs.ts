@@ -245,12 +245,12 @@ function emSize(font: string) {
 }
 
 /** Independently verify the marks in a canvas rendered from the export. */
-export function verifyBlack(ctx: CanvasRenderingContext2D, marks: readonly PixelRect[], edge = 0) {
+export function verifyBlack(ctx: CanvasRenderingContext2D, marks: readonly PixelRect[], edge = 0, failed: () => never = unsafePdf) {
   for (const rect of marks) {
     const inset = Math.min(edge, Math.floor((Math.min(rect.w, rect.h) - 1) / 2))
     const { data } = ctx.getImageData(rect.x + inset, rect.y + inset, rect.w - 2 * inset, rect.h - 2 * inset)
     for (let i = 0; i < data.length; i += 4) {
-      if (data[i] > 12 || data[i + 1] > 12 || data[i + 2] > 12 || data[i + 3] !== 255) unsafePdf()
+      if (data[i] > 12 || data[i + 1] > 12 || data[i + 2] > 12 || data[i + 3] !== 255) failed()
     }
   }
 }

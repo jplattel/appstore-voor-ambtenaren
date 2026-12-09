@@ -46,6 +46,9 @@ jobs:
       - name: Zwart lakken text engine tests
         run: node --experimental-strip-types scripts/test-zwart-lakken-text.mjs
 
+      - name: Zwart lakken rewriting tests
+        run: node --experimental-strip-types scripts/test-zwart-lakken-redact.mjs
+
       - name: Zwart lakken browser regressions
         run: node scripts/test-zwart-lakken-browser.mjs
 

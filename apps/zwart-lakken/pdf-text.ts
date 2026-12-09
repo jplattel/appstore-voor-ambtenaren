@@ -56,11 +56,21 @@ export type PlacedGlyph = {
   hScale: number
   /** The text matrix as it applies to the page, before the font size. */
   matrix: Matrix
+  /** Index of the string token this code came from. */
+  token: number
+  /** Byte offset of the code inside that token. */
+  byte: number
+  /** Bytes per code of the font this glyph was drawn with. */
+  codes: 1 | 2
 }
 
 export type PageText = {
   glyphs: PlacedGlyph[]
   text: string
+  /** The joined content stream, its tokens and its operators. */
+  bytes: Uint8Array
+  tokens: Token[]
+  operations: Operation[]
   /** Reasons this page may not be rewritten; painting it is still safe. */
   blockers: string[]
 }
@@ -86,7 +96,13 @@ export function readPageText(pdf: PDFDocument, pageIndex: number): PageText {
   let leading = 0
   let rise = 0
 
-  for (const operation of operators(tokenize(contentBytes(pdf, pageIndex)))) {
+  const bytes = contentBytes(pdf, pageIndex)
+  const tokens = tokenize(bytes)
+  const operations = operators(tokens)
+  const tokenIndex = new Map<Token, number>()
+  for (const [index, token] of tokens.entries()) tokenIndex.set(token, index)
+
+  for (const operation of operations) {
     switch (operation.name) {
       case 'q':
         stack.push(ctm)
@@ -142,20 +158,20 @@ export function readPageText(pdf: PDFDocument, pageIndex: number): PageText {
         rise = number(operation, 0)
         break
       case 'Tj':
-        show(stringOf(operation, 0))
+        showToken(operation.operands[0])
         break
       case 'TJ':
         showArray(operation)
         break
       case "'":
         nextLine()
-        show(stringOf(operation, 0))
+        showToken(operation.operands[0])
         break
       case '"':
         wordSpacing = number(operation, 0)
         charSpacing = number(operation, 1)
         nextLine()
-        show(stringOf(operation, 2))
+        showToken(operation.operands[2])
         break
       case 'Do':
         if (formXObject(pdf, resources, nameOf(operation, 0))) blockers.add('form-xobject')
@@ -169,7 +185,7 @@ export function readPageText(pdf: PDFDocument, pageIndex: number): PageText {
     }
   }
 
-  return { glyphs, text, blockers: [...blockers] }
+  return { glyphs, text, bytes, tokens, operations, blockers: [...blockers] }
 
   function nextLine() {
     tlm = multiply(tlm, [1, 0, 0, 1, 0, -leading])
@@ -185,11 +201,18 @@ export function readPageText(pdf: PDFDocument, pageIndex: number): PageText {
         tm = [tm[0], tm[1], tm[2], tm[3], tm[4] + tm[0] * adjust, tm[5] + tm[1] * adjust]
         continue
       }
-      if (item.kind === 'string' || item.kind === 'hex') show(item.bytes ?? new Uint8Array())
+      if (item.kind === 'string' || item.kind === 'hex') showToken(item)
     }
   }
 
-  function show(data: Uint8Array) {
+  function showToken(token: Token | undefined) {
+    if (!token || (token.kind !== 'string' && token.kind !== 'hex')) contentFailed('Onleesbare tekst in de paginastroom.')
+    const index = tokenIndex.get(token)
+    if (index === undefined) contentFailed('Onbekende tekst in de paginastroom.')
+    show(token.bytes ?? new Uint8Array(), index)
+  }
+
+  function show(data: Uint8Array, token: number) {
     if (!font) contentFailed('Tekst zonder lettertype in de paginastroom.')
     for (let offset = 0; offset < data.length; offset += font.codes) {
       if (offset + font.codes > data.length) contentFailed('Een tekencode in de paginastroom is onvolledig.')
@@ -212,6 +235,9 @@ export function readPageText(pdf: PDFDocument, pageIndex: number): PageText {
         size,
         hScale,
         matrix,
+        token,
+        byte: offset,
+        codes: font.codes,
       })
       text += value
       tm = [tm[0], tm[1], tm[2], tm[3], tm[4] + tm[0] * advance, tm[5] + tm[1] * advance]
@@ -453,12 +479,6 @@ function nameOf(operation: Operation, index: number) {
   const operand = operation.operands[index]
   if (operand?.kind !== 'name' || !operand.value) contentFailed(`Onleesbare naam voor ${operation.name} in de paginastroom.`)
   return operand.value
-}
-
-function stringOf(operation: Operation, index: number) {
-  const operand = operation.operands[index]
-  if (!operand || (operand.kind !== 'string' && operand.kind !== 'hex')) contentFailed(`Onleesbare tekst voor ${operation.name} in de paginastroom.`)
-  return operand.bytes ?? new Uint8Array()
 }
 
 function fontDictionary(pdf: PDFDocument, fonts: PDFDict | null, name: string) {

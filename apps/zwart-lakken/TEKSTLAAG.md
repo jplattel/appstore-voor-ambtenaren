@@ -75,8 +75,8 @@ Faalt een van beide op een pagina, dan valt die pagina terug op B. C mag nooit
 | --- | --- | --- |
 | `pdf-content.ts` | tokenizer, operator-groepering, content streams lezen/schrijven | 1, klaar |
 | `pdf-text.ts` | breedtes, CMaps, tekst-state-machine → glyphs met positie en teken | 2, klaar |
-| `pdf-redact.ts` | uitlijnen op de app-tekst, herschrijven, balken, poorten | 3 |
-| `pdf.ts` | orkestratie: per pagina C proberen, anders B; controle na opslaan | 3 |
+| `pdf-redact.ts` | uitlijnen op de app-tekst, herschrijven, balken, poorten | 3, klaar |
+| `pdf.ts` | orkestratie: per pagina C proberen, anders B; controle na opslaan | 3, klaar |
 
 ### Wat de motor nu oplevert
 
@@ -143,6 +143,37 @@ Chromium-print: Type0/Identity-H, ingebedde subset zonder spatieglyph, `/W`,
    met B als fallback. Acceptatie: op de fixture is de tekstlaag na export
    gelijk aan de bron min de gelakte tekens, is het beeld buiten de balken
    pixelgelijk, en blijven links op de pagina werken.
+
+### Wat C nu doet
+
+Per pagina met een balk probeert `pdf.ts` eerst C:
+
+1. `readPageText` leest de pagina; de glyph-rij wordt teken voor teken gelijkgelegd
+   aan de tekst die de gebruiker selecteerde. Elke afwijking → B.
+2. De gekozen glyphs worden per string-token verzameld. In de stream wordt de
+   token vervangen door hex-strings met daartussen een sprong met dezelfde
+   breedte (`TJ`-getal), zodat de volgende tekens niet verschuiven. Een `Tj`
+   wordt `[...] TJ`; bij `'` komt er `T*` voor de array; `"` wordt geweigerd.
+3. De hele stream gaat tussen `q` en `Q`, en daarna worden de balken als
+   `re`/`f` toegevoegd, zodat resterende state ze niet kan beïnvloeden.
+4. De pagina wordt als *kopie* in het exportbestand gezet (zo blijven bijlagen
+   en metadata buiten het resultaat) en de content stream wordt vervangen.
+
+De balken zijn 8% breder dan de advance-box van de glyphs: inkt kan links van
+de oorsprong steken (de J in de fixture doet dat) en dan zou de beeldcontrole
+inkt buiten de balk vinden.
+
+### Controle na het opslaan
+
+Voor een herschreven pagina wordt het exportbestand opnieuw geopend en:
+
+- moet de tekst gelijk zijn aan de bron min precies de verwijderde glyphs;
+- wordt de pagina twee keer gerenderd (bron en export) en pixel voor pixel
+  vergeleken: buiten de balken identiek, binnen de balken ondoorzichtig zwart.
+
+Die tweede controle is ook het bewijs dat elke verwijderde glyph onder een balk
+ligt. Faalt een van beide, dan wordt de pagina alsnog geschilderd; de app meldt
+hoeveel pagina's dat waren.
 
 ## Buiten scope
 

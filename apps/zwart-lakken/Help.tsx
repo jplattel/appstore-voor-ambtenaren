@@ -138,7 +138,7 @@ export function ZwartHelp() {
         </p>
         <ExampleButton id="docx">Klik hier voor een Word-voorbeeld</ExampleButton>
         <p>
-          <strong>PDF.</strong> In <code>brief.pdf</code> staat dezelfde zin. Alleen een pagina met een balk wordt een afbeelding; de tekst van die pagina gaat mee als onzichtbare tekstlaag, zodat zoeken en kopiëren blijven werken voor alles wat niet gelakt is. Alle andere pagina’s worden ongewijzigd overgenomen, met hun eigen tekst, links en opmaak. De app stopt wanneer de geselecteerde tekens niet eenduidig overeenkomen met de getekende tekens. Bekijk de gelakte pagina’s vóór het downloaden. Tekst op afbeeldingen wordt niet herkend.
+          <strong>PDF.</strong> In <code>brief.pdf</code> staat dezelfde zin. Pagina’s zonder balk worden ongewijzigd overgenomen, met hun eigen tekst, links en opmaak. Op een pagina met een balk verdwijnen alleen de geselecteerde tekens uit het bestand: de rest van de tekstlaag blijft origineel en doorzoekbaar, en de balk is een zwart vlak. Kan de app de plaats van de tekens niet zeker vaststellen (bijvoorbeeld bij tekst in een vorm, een Type3-lettertype of een lettertype zonder breedtes), dan wordt die pagina een afbeelding met een onzichtbare tekstlaag. De app stopt wanneer de geselecteerde tekens niet eenduidig overeenkomen met de getekende tekens. Bekijk de gelakte pagina’s vóór het downloaden. Tekst op afbeeldingen wordt niet herkend.
         </p>
         <ExampleButton id="pdf">Klik hier voor een PDF-voorbeeld</ExampleButton>
         <p>
