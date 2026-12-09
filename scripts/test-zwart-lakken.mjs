@@ -44,8 +44,9 @@ const glyph = c => ({ unicode: c, fontChar: c })
 {
   const { ctx } = canvas()
   const tracker = trackGlyphs(ctx, units, 44, 38)
-  tracker.observe(0, { fnArray: [44], argsArray: [[[glyph('x')]]] })
-  assert.throws(() => ctx.fillText('x',10,20))
+  // De tekst van een glyph moet bij de eenheden passen; dat blijkt nu al bij
+  // het inlezen van de operator, niet pas bij het tekenen.
+  assert.throws(() => tracker.observe(0, { fnArray: [44], argsArray: [[[glyph('x')]]] }), /./, 'Glyph text that does not match the units must fail closed')
   tracker.dispose()
 }
 {
@@ -68,3 +69,45 @@ const glyph = c => ({ unicode: c, fontChar: c })
   tracker.dispose()
 }
 console.log('Glyph selection, omission and fail-closed regression checks passed')
+{
+  // PDF.js paints niets voor een glyph die niet in het (subset)lettertype zit.
+  // Chromium laat bijvoorbeeld het spatieglyph uit de subset weg. De tracker
+  // moet zo'n glyph overslaan in plaats van de telling te laten ontsporen.
+  const text = 'AB CD'
+  const none = textUnits([{ start: 0, end: text.length, text, dir: 'ltr' }], [{ start: 3, end: 5 }])
+  const { ctx, drawn } = canvas()
+  const tracker = trackGlyphs(ctx, none, 44, 38)
+  tracker.observe(0, { fnArray: [44], argsArray: [[[glyph('A'), glyph('B'), { ...glyph(' '), isInFont: false }, glyph('C'), glyph('D')]]] })
+  for (const [c, x] of [['A',0],['B',8],['C',30],['D',38]]) ctx.fillText(c, x, 20)
+  const { marks, glyphs } = tracker.finish()
+  assert.equal(marks.length, 2)
+  assert.deepEqual(drawn.map(x => x[0]), ['A','B'])
+  assert.deepEqual(glyphs.map(g => g.text), ['A','B'])
+  tracker.dispose()
+}
+{
+  // Een geselecteerde glyph die de renderer overslaat kan geen balk krijgen.
+  const text = 'ABCD'
+  const units2 = textUnits([{ start: 0, end: 4, text, dir: 'ltr' }], [{ start: 1, end: 3 }])
+  const { ctx } = canvas()
+  const tracker = trackGlyphs(ctx, units2, 44, 38)
+  tracker.observe(0, { fnArray: [44], argsArray: [[[glyph('A'), { ...glyph('B'), isInFont: false }, glyph('C'), glyph('D')]]] })
+  assert.throws(() => {
+    ctx.fillText('A', 0, 20)
+    ctx.fillText('C', 16, 20)
+    ctx.fillText('D', 24, 20)
+    tracker.finish()
+  }, /./, 'Selected glyph without ink must fail closed')
+  tracker.dispose()
+}
+{
+  // Een glyph die volgens het lettertype getekend had moeten worden maar nooit
+  // langskwam, betekent dat de uitlijning niet klopt: stoppen.
+  const { ctx } = canvas()
+  const tracker = trackGlyphs(ctx, units, 44, 38)
+  tracker.observe(0, { fnArray: [44], argsArray: [[[glyph('W'), glyph('i')]]] })
+  ctx.fillText('W', 5, 20)
+  assert.throws(() => tracker.finish(), /./, 'Unpainted glyph in the font must fail closed')
+  tracker.dispose()
+}
+console.log('Skipped-glyph regression checks passed')

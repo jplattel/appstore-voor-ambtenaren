@@ -9,7 +9,8 @@ export type PixelRect = { x: number; y: number; w: number; h: number }
  */
 export type LayerGlyph = { text: string; x: number; y: number; advance: number; em: number; op: number }
 type Unit = { value: string; selected: boolean }
-type Glyph = { unicode: string; fontChar: string }
+type Glyph = { unicode: string; fontChar: string; isInFont?: boolean }
+type Entry = { glyph: Glyph; redact: boolean | undefined }
 type OperationList = { fnArray: ArrayLike<number>; argsArray: ArrayLike<unknown> }
 const whitespace = /\s/u
 
@@ -68,16 +69,25 @@ export function trackGlyphs(ctx: CanvasRenderingContext2D, units: readonly Unit[
   const originalFill = ctx.fill
   const originalStroke = ctx.stroke
   const originalClip = ctx.clip
-  let glyphs: Glyph[] | null = null
-  let glyphIndex = 0
+  let entries: Entry[] | null = null
+  let entryIndex = 0
   let unitIndex = 0
   let removed = 0
   let disposed = false
 
   function finishOperation() {
-    if (glyphs && glyphIndex !== glyphs.length) unsafePdf()
-    glyphs = null
-    glyphIndex = 0
+    if (entries) {
+      // PDF.js paints nothing for a glyph that is missing from the font (a
+      // subset often drops the space), so only those may be left over. A glyph
+      // that should have been painted but never arrived means the mapping is
+      // off, and a selected glyph without ink cannot get a bar at all.
+      for (let index = entryIndex; index < entries.length; index += 1) {
+        const { glyph, redact } = entries[index]
+        if (glyph.isInFont !== false || redact) unsafePdf()
+      }
+    }
+    entries = null
+    entryIndex = 0
   }
 
   function observe(index: number, list: OperationList) {
@@ -88,11 +98,13 @@ export function trackGlyphs(ctx: CanvasRenderingContext2D, units: readonly Unit[
     if (op === setTextRenderingMode && (!Array.isArray(args) || args[0] !== 0)) unsafePdf()
     if (op !== showText) return true
     if (!Array.isArray(args) || !Array.isArray(args[0])) unsafePdf()
-    glyphs = []
+    // The selection is decided here, for every glyph in the operator, so the
+    // units stay in step even when PDF.js skips a glyph on the canvas.
+    entries = []
     for (const item of args[0]) {
       if (typeof item === 'number' && Number.isFinite(item)) continue
       if (!isGlyph(item) || !item.unicode || !item.fontChar) unsafePdf()
-      glyphs.push(item)
+      entries.push({ glyph: item, redact: matches(item) })
     }
     return true
   }
@@ -135,10 +147,20 @@ export function trackGlyphs(ctx: CanvasRenderingContext2D, units: readonly Unit[
   }
 
   ctx.fillText = function (value: string, x: number, y: number, maxWidth?: number) {
-    if (!glyphs || maxWidth !== undefined || !Number.isFinite(x) || !Number.isFinite(y)) unsafePdf()
-    const glyph = glyphs[glyphIndex++]
-    if (!glyph || value !== glyph.fontChar) unsafePdf()
-    const redact = matches(glyph)
+    if (!entries || maxWidth !== undefined || !Number.isFinite(x) || !Number.isFinite(y)) unsafePdf()
+    let entry: Entry | null = null
+    while (entryIndex < entries.length) {
+      const candidate = entries[entryIndex]
+      entryIndex += 1
+      if (candidate.glyph.fontChar === value) {
+        entry = candidate
+        break
+      }
+      // No fillText follows for a glyph that is not in the font.
+      if (candidate.glyph.isInFont !== false || candidate.redact) unsafePdf()
+    }
+    if (!entry) unsafePdf()
+    const { glyph, redact } = entry
     const placed = ink(value, x, y)
     const rect = placed.rect
     if (redact === undefined && rect) unsafePdf()
@@ -157,15 +179,15 @@ export function trackGlyphs(ctx: CanvasRenderingContext2D, units: readonly Unit[
   }
   ctx.strokeText = function () { unsafePdf() }
   ctx.fill = function (...args: Parameters<CanvasRenderingContext2D['fill']>) {
-    if (glyphs) unsafePdf()
+    if (entries) unsafePdf()
     Reflect.apply(originalFill, ctx, args)
   } as CanvasRenderingContext2D['fill']
   ctx.stroke = function (...args: Parameters<CanvasRenderingContext2D['stroke']>) {
-    if (glyphs) unsafePdf()
+    if (entries) unsafePdf()
     Reflect.apply(originalStroke, ctx, args)
   } as CanvasRenderingContext2D['stroke']
   ctx.clip = function (...args: Parameters<CanvasRenderingContext2D['clip']>) {
-    if (glyphs) unsafePdf()
+    if (entries) unsafePdf()
     Reflect.apply(originalClip, ctx, args)
   } as CanvasRenderingContext2D['clip']
 

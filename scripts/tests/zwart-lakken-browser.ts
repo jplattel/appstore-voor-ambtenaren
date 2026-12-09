@@ -3,10 +3,17 @@ import { PDFDocument, PDFName, PDFString, StandardFonts, degrees, rgb, setTextRe
 import { getDocument, VerbosityLevel } from 'pdfjs-dist'
 import { loadPdf, redactPdf } from '../../apps/zwart-lakken/pdf'
 import { loadDocx, redactDocx } from '../../apps/zwart-lakken/docx'
+import { printedPdf } from './printed-pdf'
 
 const flat = (text: string) => text.replace(/\s+/g, '')
 function textOf(content: { items: unknown[] }) {
   return content.items.map(item => (typeof item === 'object' && item !== null && 'str' in item ? String(item.str) : '')).join('')
+}
+function decode(base64: string) {
+  const binary = atob(base64.replace(/\s+/g, ''))
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
 }
 
 const result = document.getElementById('result')!
@@ -176,6 +183,24 @@ async function main() {
     assert(!flat(textOf(exported.content)).includes(token), 'Redacted text in the export')
     assert(exported.content.items.length === 0, 'Rotated text was placed on an axis-aligned baseline')
     assert(countPixels(exported.context, 0, 0, exported.context.canvas.width, exported.context.canvas.height, isBlack) > 30, 'No black marks')
+  })
+  await test('PDF from a browser print keeps working: CID subset without spaces', async () => {
+    // Type0 / Identity-H with an embedded subset. PDF.js paints nothing for the
+    // space glyph (it is not in the subset), so the export used to refuse this
+    // document outright.
+    const bytes = decode(printedPdf)
+    const source = await loadPdf(bytes)
+    assert(source.pages === 2, 'Fixture should have two pages')
+    const prepared = await redactPdf(source, selection(source.text, 'Jan Jansen'))
+    const one = await raster(prepared.bytes, 1)
+    const two = await raster(prepared.bytes, 2)
+    const redacted = textOf(one.content)
+    assert(!flat(redacted).includes('JanJansen'), 'Name survived in the text layer')
+    assert(flat(redacted).includes('Besluitopaanvraag'), 'Painted page lost its other text')
+    assert(flat(redacted).includes('2024-000123'), 'Painted page lost the adjacent table cell')
+    assert(countPixels(one.context, 0, 0, one.context.canvas.width, one.context.canvas.height, isBlack) > 500, 'No black bars')
+    // The untouched page is copied, so its text layer is the original one.
+    assert(textOf(two.content) === source.pageText[1], 'Untouched page text changed: ' + JSON.stringify(textOf(two.content)))
   })
   await test('PDF non-fill rendering mode rejected', async () => {
     const pdf = await PDFDocument.create()
