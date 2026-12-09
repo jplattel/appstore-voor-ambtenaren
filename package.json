@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "node scripts/build.mjs",
     "bump": "node scripts/bump.mjs",
+    "contributors": "node scripts/contributors.mjs",
     "check": "node scripts/check-dist.mjs",
     "create-app": "node scripts/create-app.mjs"
   },

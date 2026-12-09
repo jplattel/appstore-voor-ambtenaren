@@ -52,6 +52,9 @@ jobs:
       - name: Zwart lakken browser regressions
         run: node scripts/test-zwart-lakken-browser.mjs
 
+      - name: Contributors up to date
+        run: node scripts/contributors.mjs --check
+
       - name: Build
         run: npm run build
         env:
