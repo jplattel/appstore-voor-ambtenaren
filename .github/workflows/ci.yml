@@ -40,6 +40,9 @@ jobs:
       - name: Zwart lakken unit tests
         run: node --experimental-strip-types scripts/test-zwart-lakken.mjs
 
+      - name: Zwart lakken content stream tests
+        run: node --experimental-strip-types scripts/test-zwart-lakken-content.mjs
+
       - name: Zwart lakken browser regressions
         run: node scripts/test-zwart-lakken-browser.mjs
 
