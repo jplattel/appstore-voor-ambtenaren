@@ -1,0 +1,382 @@
+/* De kaart en de tijdkaarten staan in de brede kolom; steden kiezen en de
+   selectie beheren gebeurt in de zijbalk. */
+
+.tz-app {
+  display: grid;
+  gap: 1rem;
+}
+
+.tz-board {
+  display: grid;
+  gap: 1rem;
+}
+
+.tz-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.tz-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.tz-head .meta {
+  margin: 0.25rem 0 0;
+}
+
+.tz-ref-field {
+  display: grid;
+  gap: 0.25rem;
+  min-width: min(100%, 15rem);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.tz-ref-field select {
+  padding: 0.45rem 0.55rem;
+}
+
+/* De kaart zelf. De banden en het land gebruiken de themakleuren, zodat de
+   kaart in licht en donker hetzelfde blijft werken. */
+
+.tz-map-frame {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--panel);
+}
+
+.tz-map {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+}
+
+.tz-band {
+  fill: var(--paper);
+  stroke: var(--line);
+  stroke-width: 0.5;
+}
+
+.tz-band.is-alt {
+  fill: var(--info-bg);
+}
+
+.tz-land {
+  fill: var(--muted);
+  fill-opacity: 0.26;
+  stroke: var(--muted);
+  stroke-opacity: 0.4;
+  stroke-linejoin: round;
+  stroke-width: 0.7;
+}
+
+.tz-band-label {
+  fill: var(--muted);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.tz-pin {
+  cursor: pointer;
+  outline: none;
+}
+
+.tz-pin-hit {
+  fill: transparent;
+}
+
+.tz-pin-ring {
+  fill: none;
+  opacity: 0;
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.tz-pin-dot {
+  fill: var(--accent);
+  stroke: var(--panel);
+  stroke-width: 3;
+}
+
+.tz-pin-number {
+  fill: var(--accent-ink);
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  pointer-events: none;
+  user-select: none;
+}
+
+.tz-pin.is-reference .tz-pin-dot {
+  fill: var(--ink);
+}
+
+.tz-pin.is-reference .tz-pin-number {
+  fill: var(--panel);
+}
+
+.tz-pin.is-reference .tz-pin-ring {
+  opacity: 1;
+}
+
+.tz-pin:hover .tz-pin-dot {
+  fill: var(--accent-hover);
+}
+
+.tz-pin.is-reference:hover .tz-pin-dot {
+  fill: var(--accent-hover);
+}
+
+.tz-pin:focus-visible .tz-pin-ring {
+  opacity: 1;
+  stroke: var(--accent);
+}
+
+.tz-pin.is-reference:focus-visible .tz-pin-ring {
+  stroke: var(--ink);
+}
+
+.tz-map-hint {
+  margin: 0;
+}
+
+/* De tijdkaarten onder de kaart. */
+
+.tz-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 30rem) {
+  .tz-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tz-card {
+  display: grid;
+  gap: 0.55rem;
+  align-content: start;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--panel);
+}
+
+.tz-card.is-local {
+  background: var(--paper);
+}
+
+.tz-card.is-reference {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.tz-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.tz-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 1.7rem;
+  height: 1.7rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  color: var(--accent-ink);
+  background: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.tz-badge.is-local {
+  padding: 0 0.55rem;
+  color: var(--secondary-ink);
+  background: var(--secondary);
+  font-size: 0.75rem;
+}
+
+.tz-card-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.tz-card-title h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+}
+
+.tz-card-title .meta {
+  margin: 0.1rem 0 0;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+
+.tz-ref-pill {
+  flex: none;
+  padding: 0.12rem 0.45rem;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tz-time {
+  margin: 0;
+  font-size: clamp(2.3rem, 6vw, 3.2rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+.tz-seconds {
+  color: var(--muted);
+  font-size: 0.42em;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.tz-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.tz-day-shift {
+  padding: 0.08rem 0.4rem;
+  border: 1px solid var(--warning);
+  border-radius: 999px;
+  color: var(--warning);
+  background: var(--warning-bg);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.tz-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tz-offset {
+  padding: 0.12rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--paper);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.tz-diff {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+button.tz-remove {
+  justify-self: start;
+  padding: 0.3rem 0.4rem;
+  color: var(--muted);
+  background: transparent;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+button.tz-remove:hover {
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+/* Steden zoeken en toevoegen in de zijbalk. */
+
+.tz-search {
+  margin-bottom: 0.35rem;
+}
+
+.tz-search input {
+  min-height: 2.75rem;
+}
+
+.tz-city-list {
+  display: grid;
+  gap: 0.35rem;
+  max-height: 18rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+button.tz-city-add {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  color: var(--ink);
+  background: var(--paper);
+  text-align: left;
+  font-weight: 600;
+}
+
+button.tz-city-add:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: var(--info-bg);
+}
+
+.tz-city-add strong {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.tz-city-add small {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.tz-city-plus {
+  flex: none;
+  color: var(--accent);
+  font-size: 1.1rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.tz-empty {
+  margin-top: 0.6rem;
+}

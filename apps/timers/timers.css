@@ -1,0 +1,435 @@
+/* Het timeroverzicht staat links, de bediening rechts. Elke timer is een
+   kaart met een grote klok, een voortgangsbalk en knoppen dicht bij elkaar. */
+
+.timer-app {
+  display: grid;
+  gap: 1rem;
+}
+
+.timer-board {
+  display: grid;
+  gap: 1rem;
+}
+
+.timer-board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.timer-board-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.timer-board-head .meta {
+  margin: 0.25rem 0 0;
+}
+
+.timer-board-actions {
+  align-items: center;
+}
+
+.timer-empty {
+  padding: 2.5rem 1rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.5rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.timer-empty p {
+  margin: 0;
+}
+
+.timer-empty p + p {
+  margin-top: 0.35rem;
+}
+
+.timer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.75rem;
+}
+
+.timer-card {
+  display: grid;
+  gap: 0.65rem;
+  align-content: start;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--paper);
+}
+
+.timer-card.is-running {
+  border-color: var(--accent);
+}
+
+.timer-card.is-done {
+  border-color: var(--success);
+  background: var(--success-bg);
+}
+
+.timer-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.timer-card-head h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+}
+
+.timer-pill {
+  flex: none;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--panel);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.timer-pill.is-running {
+  border-color: var(--info);
+  color: var(--info);
+  background: var(--info-bg);
+}
+
+.timer-pill.is-paused {
+  border-color: var(--warning);
+  color: var(--warning);
+  background: var(--warning-bg);
+}
+
+.timer-pill.is-done {
+  border-color: var(--success);
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.timer-clock {
+  margin: 0;
+  font-size: clamp(2.4rem, 7vw, 3.5rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+}
+
+.timer-progress {
+  height: 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.timer-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 240ms linear;
+}
+
+.timer-card.is-paused .timer-progress span {
+  background: var(--warning);
+}
+
+.timer-card.is-done .timer-progress span {
+  background: var(--success);
+}
+
+.timer-card-meta {
+  margin: 0;
+}
+
+.timer-card-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.timer-card-controls button {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.timer-card.is-done .timer-primary {
+  color: var(--panel);
+  background: var(--success);
+}
+
+button.timer-remove {
+  padding: 0.35rem 0.4rem;
+  color: var(--muted);
+  background: transparent;
+  font-weight: 600;
+}
+
+button.timer-remove:hover {
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+/* Formulier en snelkeuzes in de zijbalk. */
+
+.timer-form {
+  display: grid;
+  gap: 0;
+}
+
+.timer-form .field {
+  margin-bottom: 0.5rem;
+}
+
+.timer-duration {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.timer-duration .field {
+  margin-bottom: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.timer-duration input {
+  padding: 0.45rem 0.5rem;
+}
+
+button.timer-wide {
+  width: 100%;
+}
+
+.timer-presets-label {
+  margin: 0.85rem 0 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.timer-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.timer-presets button {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.82rem;
+}
+
+.timer-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.timer-check input {
+  width: auto;
+  accent-color: var(--accent);
+}
+
+.timer-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.timer-status-ok {
+  color: var(--success);
+}
+
+/* Het grote scherm: alles wat afleidt valt weg en de klokken worden zo groot
+   als het venster toelaat. De kaarten gebruiken dezelfde kleuren als het
+   overzicht, zodat klaar en lopend ook van een afstand herkenbaar zijn. */
+
+.timer-stage {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 2vh, 1.5rem);
+  padding: clamp(1rem, 3vw, 2.5rem);
+  overflow: auto;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.timer-stage:focus {
+  outline: none;
+}
+
+.timer-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.timer-stage-brand {
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(0.8rem, 1.5vw, 1.1rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.timer-stage-close {
+  padding: 0.45rem 0.9rem;
+  font-size: clamp(0.75rem, 1.2vw, 0.95rem);
+}
+
+.timer-stage-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+  align-content: center;
+  align-content: safe center;
+}
+
+.timer-stage-grid[data-count='1'] {
+  width: 100%;
+  max-width: 80rem;
+  margin: 0 auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.timer-stage-grid[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.timer-stage-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(0.5rem, 1.5vh, 1rem);
+  min-width: 0;
+  padding: clamp(1rem, 2.5vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: clamp(0.5rem, 1.5vw, 1rem);
+  background: var(--panel);
+}
+
+.timer-stage-card.is-running {
+  border-color: var(--accent);
+}
+
+.timer-stage-card.is-done {
+  border-color: var(--success);
+  background: var(--success-bg);
+}
+
+.timer-stage-card h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: clamp(1rem, 2.5vw, 2rem);
+}
+
+.timer-stage-time {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(2.4rem, 7vw, 6.5rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+.timer-stage-grid[data-count='1'] .timer-stage-card h2 {
+  font-size: clamp(1.2rem, 3.5vw, 3rem);
+}
+
+.timer-stage-grid[data-count='1'] .timer-stage-time {
+  font-size: clamp(5rem, 22vw, 18rem);
+}
+
+.timer-stage-grid[data-count='2'] .timer-stage-time {
+  font-size: clamp(3rem, 12vw, 10rem);
+}
+
+.timer-stage-progress {
+  height: clamp(0.35rem, 1vw, 0.75rem);
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.timer-stage-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.timer-stage-card.is-paused .timer-stage-progress span {
+  background: var(--warning);
+}
+
+.timer-stage-card.is-done .timer-stage-progress span {
+  background: var(--success);
+}
+
+.timer-stage-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(0.8rem, 1.8vw, 1.3rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.timer-stage-card.is-running .timer-stage-status {
+  color: var(--accent);
+}
+
+.timer-stage-card.is-done .timer-stage-status {
+  color: var(--success);
+}
+
+.timer-stage-empty {
+  margin: auto;
+  color: var(--muted);
+  font-size: clamp(1.2rem, 3vw, 2rem);
+  text-align: center;
+}
+
+.timer-stage-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(0.7rem, 1.2vw, 0.9rem);
+  text-align: center;
+}
+
+@media (max-width: 48rem) {
+  .timer-stage-grid[data-count='2'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer-progress span {
+    transition: none;
+  }
+}
