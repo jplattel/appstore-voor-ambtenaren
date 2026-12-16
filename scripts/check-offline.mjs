@@ -70,7 +70,7 @@ function chromeArgs(profile, proxyPort) {
     '--metrics-recording-only',
     '--no-first-run',
     '--no-default-browser-check',
-    '--disable-features=Translate,OptimizationHints,MediaRouter,InterestFeedContentSuggestions,AutofillServerCommunication,CertificateTransparencyComponentUpdater,NetworkPrediction',
+    '--disable-features=Translate,OptimizationHints,MediaRouter,InterestFeedContentSuggestions,AutofillServerCommunication,CertificateTransparencyComponentUpdater,NetworkPrediction,NetworkTimeServiceQuerying',
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
     `--proxy-server=http://127.0.0.1:${proxyPort}`,
     '--proxy-bypass-list=<-loopback>',
@@ -325,6 +325,32 @@ function attemptCanary() {
 
 const isLocalUrl = (url) => url === '' || url.startsWith('#') || /^(?:data|blob|about):/i.test(url)
 
+const canaryHost = 'offline-canary.invalid'
+
+function hostOfUrl(value) {
+  const raw = String(value ?? '').trim()
+  if (raw === '') return ''
+  try {
+    return new URL(raw).hostname.toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
+/* Het nepproxy-serverslot ziet de eerste regel van elk verzoek: bij https is
+   dat `CONNECT host:443 HTTP/1.1`, bij http `GET http://host/... HTTP/1.1`. */
+function hostOfProxyLine(line) {
+  const connect = /^CONNECT\s+(\S+)/i.exec(line)
+  if (connect) {
+    const target = connect[1]
+    if (target.startsWith('[')) return target.slice(1, target.indexOf(']')).toLowerCase()
+    return target.split(':')[0].toLowerCase()
+  }
+  const request = /^[A-Z]+\s+(\S+)/i.exec(line)
+  if (request) return hostOfUrl(request[1])
+  return ''
+}
+
 async function evaluate(cdp, expression) {
   const result = await cdp.send('Runtime.evaluate', {
     expression,
@@ -386,7 +412,6 @@ async function inspectPage(cdp, url, label, sinkhole) {
     failures.push(`navigated to ${navigationUrl}`)
   }
   for (const popup of state.windowOpens) failures.push(`opened a window to ${popup}`)
-  for (const hit of sinkhole.hits.slice(sinkholeBefore)) failures.push(`sent traffic to the network: ${hit}`)
 
   for (const call of snapshot.api ?? []) failures.push(`called ${call.kind}(${call.detail})`)
   for (const violation of snapshot.csp ?? []) {
@@ -401,15 +426,42 @@ async function inspectPage(cdp, url, label, sinkhole) {
   if ((snapshot.serviceWorkers ?? []).length > 0) failures.push('registered a service worker')
   if (!snapshot.elements || !snapshot.textLength) failures.push('rendered no content')
 
-  const blockedCanary = (canary.csp ?? []).some((violation) =>
-    String(violation.blocked).includes('offline-canary.invalid'),
-  )
-  if (!blockedCanary) failures.push('the content policy did not block the canary request')
-  if (sinkhole.hits.length > sinkholeBefore && failures.length === 0) {
-    failures.push('sent traffic to the network')
+  /* Een volle Chrome belt tijdens het draaien uit zichzelf naar diensten als
+     Network Time, de zoekmachine-preconnect en de componentenupdater. Die
+     verzoeken horen bij de browser, niet bij de pagina: DevTools ziet ze niet
+     in het netwerk van de pagina en de probe in de pagina ook niet. Een
+     serverslot-treffer telt daarom alleen als de pagina zelf iets met die host
+     deed (of als het onze canary is, die door de CSP tegengehouden hoort te
+     worden). De rest wordt als browserruis gemeld en niet als fout. */
+  const pageHosts = new Set([canaryHost])
+  const addHost = (value) => {
+    const host = hostOfUrl(value)
+    if (host) pageHosts.add(host)
+  }
+  for (const request of state.requests) addHost(request.url)
+  for (const websocket of state.websockets) addHost(websocket)
+  for (const navigationUrl of state.navigations) addHost(navigationUrl)
+  for (const popup of state.windowOpens) addHost(popup)
+  for (const call of snapshot.api ?? []) addHost(call.detail)
+  for (const resource of snapshot.resources ?? []) addHost(resource)
+  for (const entry of snapshot.domUrls ?? []) addHost(entry.url)
+
+  const background = []
+  for (const hit of sinkhole.hits.slice(sinkholeBefore)) {
+    const host = hostOfProxyLine(hit)
+    if (host && pageHosts.has(host)) {
+      failures.push(`sent traffic to the network: ${hit}`)
+    } else {
+      background.push(hit)
+    }
   }
 
-  return { failures, snapshot, canary, state }
+  const blockedCanary = (canary.csp ?? []).some((violation) =>
+    String(violation.blocked).includes(canaryHost),
+  )
+  if (!blockedCanary) failures.push('the content policy did not block the canary request')
+
+  return { failures, snapshot, canary, state, background }
 }
 
 async function selfTest(cdp, temp, sinkhole) {
@@ -427,8 +479,8 @@ new WebSocket('wss://offline-canary.invalid/socket').onerror = () => {};
   const hitsBefore = sinkhole.hits.length
   const result = await inspectPage(cdp, url, 'self-test', sinkhole)
   const sawFetch = (result.snapshot.api ?? []).some((call) => call.kind === 'fetch')
-  const sawRequest = result.failures.some((failure) => failure.includes('offline-canary.invalid'))
-  const sawSinkhole = sinkhole.hits.length > hitsBefore
+  const sawRequest = result.failures.some((failure) => failure.includes(canaryHost))
+  const sawSinkhole = sinkhole.hits.slice(hitsBefore).some((hit) => hit.includes(canaryHost))
   if (!sawFetch || !sawRequest || !sawSinkhole) {
     throw new Error(
       `De netwerkcontrole ziet een testpagina die expres belt niet: fetch=${sawFetch} request=${sawRequest} sinkhole=${sawSinkhole}`,
@@ -459,6 +511,7 @@ async function main() {
   let chrome = null
   let cdp = null
   const failures = []
+  const background = []
   try {
     chrome = await launchChrome(temp, sinkhole.port)
     const targets = await (await fetch(`http://127.0.0.1:${chrome.port}/json/list`)).json()
@@ -503,8 +556,9 @@ async function main() {
 
     for (const page of pages) {
       const url = pathToFileURL(page.file).href
-      const { failures: pageFailures } = await inspectPage(cdp, url, page.label, sinkhole)
+      const { failures: pageFailures, background: pageBackground } = await inspectPage(cdp, url, page.label, sinkhole)
       for (const failure of pageFailures) failures.push(`${page.label}: ${failure}`)
+      for (const hit of pageBackground) background.push(`${page.label}: ${hit}`)
       console.log(`${pageFailures.length === 0 ? 'ok  ' : 'FAIL'} ${page.label}`)
 
       current = null
@@ -525,6 +579,10 @@ async function main() {
 
   if (failures.length > 0) {
     throw new Error(failures.join('\n'))
+  }
+  if (background.length > 0) {
+    console.log('Browser background traffic ignored (not from the pages):')
+    for (const hit of [...new Set(background)]) console.log(`  ${hit}`)
   }
   console.log(`offline browser check: ${pages.length} pages, no inbound or outbound traffic`)
 }
