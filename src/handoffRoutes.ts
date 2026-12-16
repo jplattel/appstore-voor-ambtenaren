@@ -48,12 +48,10 @@ export const handoffRoutes: HandoffRoute[] = [
   // ergens heen gaat: in een mail staan vaak namen en nummers.
   { from: 'mbox-naar-markdown', to: 'zwart-lakken', label: 'Zwart lakken' },
 
-  // Een stuk uit de Markdown-bewerker of een gesprek uit Chat gaat op dezelfde
-  // manier eerst langs Zwart lakken. Dezelfde tekst kan ook naar de
-  // leesbaarheidscheck.
+  // Een stuk uit de Markdown-bewerker gaat op dezelfde manier eerst langs Zwart
+  // lakken. Dezelfde tekst kan ook naar de leesbaarheidscheck.
   { from: 'markdown', to: 'zwart-lakken', label: 'Zwart lakken' },
   { from: 'markdown', to: 'tekst-niveau-checken', label: 'Taalniveau checken' },
-  { from: 'chat', to: 'zwart-lakken', label: 'Zwart lakken' },
 
   // Een lijst met paden uit een map gaat naar CSV bekijken, om te filteren en
   // er een selectie uit te halen.

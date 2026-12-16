@@ -39,6 +39,7 @@ npm run create-app -- <slug> --title "Name" --description "One sentence."
 npm run bump -- --patch --all
 npm run contributors
 npm run build
+npm run check-offline
 ```
 
 `npm run dev` serves the store at http://localhost:5173/. Each app is at `/apps/<slug>/`. The component gallery is at `/style.html`.
@@ -57,6 +58,8 @@ shasum -a 256 -c add.html.sha256
 
 Run that from the folder that contains the HTML file.
 
+`npm run build` also scans the source and every built page for network APIs and external resource references, and checks that the content policy in each page blocks all connections (only the store may read its own files). `npm run check-offline` goes further: it opens every built page in headless Chrome and fails if anything tries to fetch, connect, open a window or navigate away. The browser runs with name resolution disabled and an empty local proxy as a trap, a script in the page watches `fetch`, `XMLHttpRequest`, `WebSocket`, workers and WebRTC, and a canary request proves the content policy really blocks traffic. A deliberately leaky test page runs first so the check cannot silently pass. CI runs it on every pull request. Set `CHROME_BIN` if Chrome or Chromium is not on your `PATH` under one of its usual names.
+
 ## Add an app
 
 Put the app in `apps/<slug>/`. The folder name is the download filename. `app.json` needs a `title`, a `description`, and a `tags` array. `version` is optional.
@@ -69,7 +72,7 @@ Colours come from the CSS variables in `src/base.css`. Each one has a light and 
 
 The font stack on `:root` in `src/base.css` starts with Rijksoverheid Sans and falls back to the system font (SF, Segoe UI, Ubuntu, Helvetica, Arial). A webfont is never downloaded, so the page only uses Rijksoverheid Sans when the machine already has it installed.
 
-Import anything the app needs, including `.wasm`. The build inlines those imports. A saved file cannot `fetch` other files.
+Import anything the app needs, including `.wasm`. The build inlines those imports. A saved file cannot `fetch` other files, and an app must not make any network request at all: no `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, service workers, external URLs or remote assets. The build and `npm run check-offline` fail when an app tries.
 
 Agents working in this repo should follow `AGENTS.md`.
 
@@ -98,7 +101,7 @@ The last step asks the public URL for its status and prints a warning when it is
 `main` is the line that ships. Work happens on a branch, and a branch reaches `main` only through a pull request, so what is live is always something that merged.
 
 1. Branch off `main`: `git switch -c <naam>`.
-2. Commit and push the branch. `Check pull request` runs `npm run build`, the same command the deploy runs.
+2. Commit and push the branch. `Check pull request` runs `npm run build`, the same command the deploy runs, and `npm run check-offline`.
 3. Open a pull request against `main`. The check must be green.
 4. Merge the pull request. `Deploy to production` then copies `dist/` to the server.
 5. Tag on `main` when you want a release: `git switch main && git pull && git tag v1.0.0 && git push origin v1.0.0`.
@@ -107,7 +110,7 @@ The three workflows have one job each, so nothing builds twice:
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| `ci.yml` | a pull request | builds, the check to pass before merging |
+| `ci.yml` | a pull request | builds, checks offline traffic, the check to pass before merging |
 | `deploy.yml` | a push to `main` | refuses a commit that no merged pull request carries, then builds and copies `dist/` to the server |
 | `release.yml` | a tag `v*` | refuses the tag unless its commit is on `main`, then publishes `dist/store.zip` |
 
@@ -156,6 +159,6 @@ The people who built or improved an app, with the app they worked on. The list c
 <!-- contributors:start -->
 
 - **EAI**: [Zwart lakken](apps/zwart-lakken/)
-- **Joost Plattel**: [Achtergrond verwijderen](apps/remove-background/), [Afbeelding bewerken](apps/edit-image/), [Afbeeldingen extraheren](apps/extract-images/), [Afbeeldingen omzetten](apps/convert-images/), [Afbeeldingen verkleinen](apps/resize-images/), [Bestanden hernoemen](apps/file-renamer/), [Bingokaart](apps/bingokaart/), [Chat](apps/chat/), [CSV bekijken](apps/view-csv/), [Documenten omzetten](apps/convert-documents/), [Dubbele bestanden](apps/dubbele-bestanden/), [Gegevens verbergen](apps/verberg-gegevens/), [Grafieken uit Excel](apps/grafieken-uit-excel/), [Handtekening maken](apps/handtekening/), [Leren typen](apps/leren-typen/), [Mappen inspecteren](apps/file-browser/), [Markdown bewerken](apps/markdown/), [Mbox naar Markdown](apps/mbox-naar-markdown/), [Mbox-statistieken](apps/mbox-statistieken/), [Metadata van foto's](apps/foto-metadata/), [Nummers controleren](apps/check-numbers/), [PDF als concept](apps/pdf-concept/), [PDF bewerken](apps/edit-pdf/), [PDF naar afbeeldingen](apps/pdf-naar-afbeelding/), [PDF tekenen](apps/pdf-tekenen/), [PDF verkleinen](apps/pdf-verkleinen/), [Presentatie maken](apps/presentatie/), [QR-code maken](apps/qr-code/), [Sneltoetsen](apps/sneltoetsen/), [Tekst vervangen](apps/koppelingen-herstellen/), [Teksten vergelijken](apps/compare-texts/), [Tekstniveau checken](apps/tekst-niveau-checken/), [Zwart lakken](apps/zwart-lakken/)
+- **Joost Plattel**: [Achtergrond verwijderen](apps/remove-background/), [Afbeelding bewerken](apps/edit-image/), [Afbeeldingen extraheren](apps/extract-images/), [Afbeeldingen omzetten](apps/convert-images/), [Afbeeldingen verkleinen](apps/resize-images/), [Bestanden hernoemen](apps/file-renamer/), [Bingokaart](apps/bingokaart/), [CSV bekijken](apps/view-csv/), [Documenten omzetten](apps/convert-documents/), [Dubbele bestanden](apps/dubbele-bestanden/), [Gegevens verbergen](apps/verberg-gegevens/), [Grafieken uit Excel](apps/grafieken-uit-excel/), [Handtekening maken](apps/handtekening/), [Leren typen](apps/leren-typen/), [Mappen inspecteren](apps/file-browser/), [Markdown bewerken](apps/markdown/), [Mbox naar Markdown](apps/mbox-naar-markdown/), [Mbox-statistieken](apps/mbox-statistieken/), [Metadata van foto's](apps/foto-metadata/), [Nummers controleren](apps/check-numbers/), [PDF als concept](apps/pdf-concept/), [PDF bewerken](apps/edit-pdf/), [PDF naar afbeeldingen](apps/pdf-naar-afbeelding/), [PDF tekenen](apps/pdf-tekenen/), [PDF verkleinen](apps/pdf-verkleinen/), [Presentatie maken](apps/presentatie/), [QR-code maken](apps/qr-code/), [Sneltoetsen](apps/sneltoetsen/), [Tekst vervangen](apps/koppelingen-herstellen/), [Teksten vergelijken](apps/compare-texts/), [Tekstniveau checken](apps/tekst-niveau-checken/), [Zwart lakken](apps/zwart-lakken/)
 
 <!-- contributors:end -->

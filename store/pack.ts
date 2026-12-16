@@ -2,7 +2,7 @@ import JSZip from 'jszip'
 import { withStorePick } from './pick'
 
 function publishedApp(head: string) {
-  return head.includes("connect-src 'none'") || head.includes('connect-src https://tailcat.dev wss://*.ipn.dev')
+  return head.includes("connect-src 'none'")
 }
 
 function aborted(error: unknown) {
