@@ -15,8 +15,6 @@ import {
   forgetImages,
   imagesFromFiles,
   lookup,
-  rememberImages,
-  restoreImages,
   uniqueImages,
   type ImageLibrary,
 } from './assets'
@@ -65,16 +63,17 @@ export function App() {
   // Een geïmporteerd Marp- of OciDeck-bestand neemt zijn eigen datum mee.
   const coverDate = deck.date ?? dateLabel
 
-  /* De beelden van de vorige keer staan in de opslag van de browser. Ze komen
-     er pas bij als ze er zijn, zodat de eerste dia meteen tekent. */
+  /* De beelden staan alleen in het geheugen. Oude opslag uit een eerdere
+     versie wordt bij openen en bij het sluiten van het tabblad gewist. */
   useEffect(() => {
-    let live = true
-    void restoreImages().then((saved) => {
-      if (!live || saved.size === 0) return
-      setLibrary((current) => addImages(current, uniqueImages(saved)).library)
-    })
+    void forgetImages()
+    const clear = () => {
+      void forgetImages()
+    }
+    window.addEventListener('pagehide', clear)
     return () => {
-      live = false
+      window.removeEventListener('pagehide', clear)
+      void forgetImages()
     }
   }, [])
 
@@ -192,7 +191,6 @@ export function App() {
       if (opened.images.length > 0) {
         const merged = addImages(library, opened.images)
         setLibrary(merged.library)
-        void rememberImages(merged.library)
       }
       const slides = parseDeck(opened.text).slides.length
       setNotice({
@@ -230,7 +228,6 @@ export function App() {
     }
     const merged = addImages(library, found)
     setLibrary(merged.library)
-    void rememberImages(merged.library)
     setNotice({
       kind: 'success',
       text:
@@ -462,7 +459,7 @@ export function App() {
           <p class="meta">
             {imageCount === 0
               ? 'Nog geen afbeeldingen. Sleep ze hierheen, plak een schermopname of kies ze hierboven.'
-              : `${imageCount} ${imageCount === 1 ? 'afbeelding' : 'afbeeldingen'} op dit apparaat bewaard.`}
+              : `${imageCount} ${imageCount === 1 ? 'afbeelding' : 'afbeeldingen'} in deze presentatie. Ze blijven tot je dit tabblad sluit.`}
           </p>
           {imageCount > 0 ? (
             <>

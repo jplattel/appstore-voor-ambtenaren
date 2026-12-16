@@ -1,7 +1,7 @@
 {
   "title": "Timers",
   "description": "Maak meerdere timers, laat ze aflopen met geluid en een melding, en zet ze groot op een scherm.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "tags": ["Timer", "Presenteren"],
   "contributors": ["Erno Mijland"]
 }

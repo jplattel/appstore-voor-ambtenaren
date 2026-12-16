@@ -57,7 +57,8 @@ export function PresentatieHelp() {
           <strong>Afbeeldingen.</strong> Zet een foto naast de tekst met{' '}
           <code>![](images/foto.png)</code>, of over de hele dia met <code>![bg](foto.png)</code>. Zet
           de bestanden erbij met <em>Afbeeldingen toevoegen</em>, sleep ze in de app of plak een
-          schermopname; ze worden op dit apparaat bewaard en gaan mee in de PowerPoint en de PDF.
+          schermopname; ze blijven in deze presentatie zolang je het tabblad openhoudt en gaan mee in de
+          PowerPoint en de PDF.
         </p>
         <p>
           <strong>Twee kolommen.</strong> Met <code>&lt;!-- _class: split --&gt;</code> boven een dia staan
