@@ -9,6 +9,7 @@
     "contributors": "node scripts/contributors.mjs",
     "check": "node scripts/check-dist.mjs",
     "check-offline": "node scripts/check-offline.mjs",
+    "check-package-age": "node scripts/check-package-age.mjs",
     "create-app": "node scripts/create-app.mjs"
   },
   "dependencies": {

@@ -8,6 +8,8 @@ A static store of offline apps. Each app builds to one HTML file with its JavaSc
 npm install
 ```
 
+Use Node 24 with npm 11 or newer. `.npmrc` sets `min-release-age=30`, so `npm install` only resolves package versions published at least 30 days ago; older npm ignores that setting.
+
 Set the store name and public URL in `site.json` before you publish. Every footer names the store and links it to `url`; the footer then names the Pilot Informatie Autonomie and, when `github` is set, adds a link to the source code on GitHub. The URL must start with `http://` or `https://`. `github` is an optional `owner/repo` and `email` an optional address. When either is set, the store shows a form for an idea, an improvement, or a bug. GitHub opens a prefilled issue; `email` adds the same report as a prefilled email. Leave both empty to hide the form.
 
 ```json
@@ -40,6 +42,7 @@ npm run bump -- --patch --all
 npm run contributors
 npm run build
 npm run check-offline
+npm run check-package-age
 ```
 
 `npm run dev` serves the store at http://localhost:5173/. Each app is at `/apps/<slug>/`. The component gallery is at `/style.html`.
@@ -59,6 +62,8 @@ shasum -a 256 -c add.html.sha256
 Run that from the folder that contains the HTML file.
 
 `npm run build` also scans the source and every built page for network APIs and external resource references, and checks that the content policy in each page blocks all connections (only the store may read its own files). `npm run check-offline` goes further: it opens every built page in headless Chrome and fails if anything tries to fetch, connect, open a window or navigate away. The browser runs with name resolution disabled and an empty local proxy as a trap, a script in the page watches `fetch`, `XMLHttpRequest`, `WebSocket`, workers and WebRTC, and a canary request proves the content policy really blocks traffic. A deliberately leaky test page runs first so the check cannot silently pass. CI runs it on every pull request. Set `CHROME_BIN` if Chrome or Chromium is not on your `PATH` under one of its usual names.
+
+`npm run check-package-age` guards dependency updates. `.npmrc` lets npm 11 filter new versions to a minimum age of 30 days while resolving, but `npm ci` installs exactly what `package-lock.json` pins. The check compares the lockfile with a git revision (default `HEAD`; CI passes `--base FETCH_HEAD` after fetching `main`) and asks the npm registry for the publish date of every added or updated package, failing when one is younger than 30 days. Use `--all` to check every package in the lockfile, or `--min-age`, `--registry` and `--base` to change the defaults. CI runs it before `npm ci`.
 
 ## Add an app
 
@@ -110,7 +115,7 @@ The three workflows have one job each, so nothing builds twice:
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| `ci.yml` | a pull request | builds, checks offline traffic, the check to pass before merging |
+| `ci.yml` | a pull request | checks package age, builds, checks offline traffic, the check to pass before merging |
 | `deploy.yml` | a push to `main` | refuses a commit that no merged pull request carries, then builds and copies `dist/` to the server |
 | `release.yml` | a tag `v*` | refuses the tag unless its commit is on `main`, then publishes `dist/store.zip` |
 

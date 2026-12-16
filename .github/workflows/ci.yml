@@ -29,10 +29,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Fetch main for the package age check
+        run: git fetch origin main --depth=1
+
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
+
+      - name: Package age unit tests
+        run: node scripts/test-package-age.mjs
+
+      - name: Package age check
+        run: node scripts/check-package-age.mjs --base FETCH_HEAD
 
       - name: Install
         run: npm ci
