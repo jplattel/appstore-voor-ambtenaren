@@ -48,8 +48,6 @@ const calls: Call[] = [
   { text: 'Ik wil de map als zip.', app: 'Mappen inspecteren' },
   { text: 'Klopt dit IBAN of BSN?', app: 'Nummers controleren' },
   { text: 'Ik moet een btw-nummer controleren.', app: 'Nummers controleren' },
-  { text: 'Ik wil een bestand sturen zonder mail.', app: 'Chat' },
-  { text: 'Ik wil een tekst delen met een sleutel.', app: 'Chat' },
   { text: 'Ik moet een markdown-notitie bewerken.', app: 'Markdown bewerken' },
   { text: 'Ik wil sneller leren typen.', app: 'Leren typen' },
 ]
