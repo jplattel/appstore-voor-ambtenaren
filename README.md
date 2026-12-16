@@ -79,6 +79,8 @@ The font stack on `:root` in `src/base.css` starts with Rijksoverheid Sans and f
 
 Import anything the app needs, including `.wasm`. The build inlines those imports. A saved file cannot `fetch` other files, and an app must not make any network request at all: no `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, service workers, external URLs or remote assets. The build and `npm run check-offline` fail when an app tries.
 
+Do not leave data in IndexedDB after the app closes. Presentatie keeps images in memory only and clears the old `presentatie` database when it opens and when the tab closes; the shared hand-off cache in `src/handoff.ts` clears leftover files on startup and `pagehide`, keeping only a transfer that is still in progress until it is picked up or its 10-minute TTL passes. Small preferences, checklists and drafts may stay in `localStorage`.
+
 Agents working in this repo should follow `AGENTS.md`.
 
 ## Publish

@@ -6,66 +6,92 @@ import type { TableSnapshot } from './rampart/session'
    de deur uit. Het wachtwoord kiest de gebruiker; zonder dat wachtwoord is het
    bestand niets meer dan ruis.
 
-   PBKDF2 met een hoge teller maakt het raden van een wachtwoord duur. AES-GCM
-   bewaart daarnaast of het bestand niet is aangepast: een geknoeid bestand
-   opent niet, in plaats van stilletjes verkeerde waarden terug te zetten. */
+   Versie 2 gebruikt PBKDF2-HMAC-SHA-512 met 310.000 tellers (boven de 210.000
+   die OWASP voor SHA-512 noemt), een zout van 32 bytes en AES-GCM-256. De kop
+   van het bestand (versie, KDF, tellers, zout, iv) gaat als additionalData
+   mee in AES-GCM, zodat ook daaraan niet te knoeien valt. Oude bestanden
+   (versie 1, PBKDF2-HMAC-SHA-256 met 310.000 tellers) blijven te openen. */
 
 const fileKind = 'verberg-gegevens-sleutel'
-const fileVersion = 1
-const iterations = 310_000
+const fileVersion = 2
+const saltBytes = 32
+const ivBytes = 12
+
+type Kdf = {
+  name: 'PBKDF2-SHA-256' | 'PBKDF2-SHA-512'
+  hash: 'SHA-256' | 'SHA-512'
+  iterations: number
+}
+
+const currentKdf: Kdf = { name: 'PBKDF2-SHA-512', hash: 'SHA-512', iterations: 310_000 }
+const legacyKdf: Kdf = { name: 'PBKDF2-SHA-256', hash: 'SHA-256', iterations: 310_000 }
 
 type Sealed = {
   kind: string
   version: number
-  kdf: 'PBKDF2-SHA-256'
+  kdf: string
   iterations: number
   salt: string
   iv: string
   data: string
 }
 
+const ruleBody = '10 tekens, met minstens één cijfer en één teken dat geen letter of cijfer is'
+
+export const passwordRule = `Kies een wachtwoord van ${ruleBody}.`
+export const passwordHint = `Minstens ${ruleBody}.`
+
+export function passwordIsStrong(password: string) {
+  return [...password].length >= 10 && /\p{N}/u.test(password) && /[^\p{L}\p{N}]/u.test(password)
+}
+
 export async function sealKey(snapshot: TableSnapshot, password: string): Promise<Blob> {
   await checkCrypto()
-  checkPassword(password)
+  if (!passwordIsStrong(password)) throw new Error(passwordRule)
   if (snapshot.forward.length === 0) {
     throw new Error('Er is nog niets om te bewaren. Verberg eerst een tekst met namen of nummers.')
   }
-  const salt = crypto.getRandomValues(new Uint8Array(16))
-  const iv = crypto.getRandomValues(new Uint8Array(12))
-  const key = await derive(password, salt, ['encrypt'])
-  const plain = new TextEncoder().encode(JSON.stringify(snapshot))
-  const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain))
-  const sealed: Sealed = {
+  const salt = crypto.getRandomValues(new Uint8Array(saltBytes))
+  const iv = crypto.getRandomValues(new Uint8Array(ivBytes))
+  const header = {
     kind: fileKind,
     version: fileVersion,
-    kdf: 'PBKDF2-SHA-256',
-    iterations,
+    kdf: currentKdf.name,
+    iterations: currentKdf.iterations,
     salt: toBase64(salt),
     iv: toBase64(iv),
-    data: toBase64(data),
   }
+  const key = await derive(password, salt, currentKdf, ['encrypt'])
+  const plain = new TextEncoder().encode(JSON.stringify(snapshot))
+  const data = new Uint8Array(
+    await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: headerBytes(header) }, key, plain),
+  )
+  const sealed: Sealed = { ...header, data: toBase64(data) }
   return new Blob([JSON.stringify(sealed, null, 2)], { type: 'application/json' })
 }
 
 export async function openKey(file: File, password: string): Promise<TableSnapshot> {
   await checkCrypto()
-  checkPassword(password)
   let sealed: Sealed
   try {
     sealed = JSON.parse(await file.text()) as Sealed
   } catch {
     throw new Error('Dit is geen sleutelbestand van deze app.')
   }
-  if (sealed?.kind !== fileKind || sealed.version !== fileVersion) {
+  if (sealed?.kind !== fileKind) {
     throw new Error('Dit is geen sleutelbestand van deze app.')
   }
+  const kdf = kdfFor(sealed)
+  checkPassword(password, sealed.version)
   try {
-    const key = await derive(password, fromBase64(sealed.salt), ['decrypt'])
-    const plain = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: fromBase64(sealed.iv) },
-      key,
-      fromBase64(sealed.data),
-    )
+    const salt = fromBase64(sealed.salt)
+    const iv = fromBase64(sealed.iv)
+    if (iv.length !== ivBytes) throw new Error('invalid')
+    if (sealed.version >= 2 && salt.length !== saltBytes) throw new Error('invalid')
+    const key = await derive(password, salt, kdf, ['decrypt'])
+    const params: AesGcmParams = { name: 'AES-GCM', iv }
+    if (sealed.version >= 2) params.additionalData = headerBytes(sealed)
+    const plain = await crypto.subtle.decrypt(params, key, fromBase64(sealed.data))
     return parseSnapshot(JSON.parse(new TextDecoder().decode(plain)))
   } catch {
     // Een verkeerd wachtwoord en een beschadigd bestand geven hier hetzelfde
@@ -74,10 +100,33 @@ export async function openKey(file: File, password: string): Promise<TableSnapsh
   }
 }
 
-function checkPassword(password: string) {
-  if (password.trim().length < 8) {
-    throw new Error('Kies een wachtwoord van minstens acht tekens. Bewaar het apart van het sleutelbestand.')
+/* De kop van versie 2 is geen geheim, maar hij hoort wel bij de ciphertext.
+   Zo kan niemand het bestand naar een zwakkere KDF of minder tellers zetten. */
+function headerBytes(sealed: Pick<Sealed, 'version' | 'kdf' | 'iterations' | 'salt' | 'iv'>) {
+  return new TextEncoder().encode(
+    `${fileKind}|${sealed.version}|${sealed.kdf}|${sealed.iterations}|${sealed.salt}|${sealed.iv}`,
+  )
+}
+
+function kdfFor(sealed: Sealed): Kdf {
+  const legacy =
+    sealed.version === 1 && sealed.kdf === legacyKdf.name && sealed.iterations === legacyKdf.iterations
+  const current =
+    sealed.version === 2 && sealed.kdf === currentKdf.name && sealed.iterations === currentKdf.iterations
+  if (!legacy && !current) {
+    throw new Error('Dit is geen sleutelbestand van deze app.')
   }
+  return legacy ? legacyKdf : currentKdf
+}
+
+function checkPassword(password: string, version: number) {
+  if (version === 1) {
+    if (password.trim().length < 8) {
+      throw new Error('Kies een wachtwoord van minstens acht tekens. Bewaar het apart van het sleutelbestand.')
+    }
+    return
+  }
+  if (!passwordIsStrong(password)) throw new Error(passwordRule)
 }
 
 async function checkCrypto() {
@@ -86,7 +135,7 @@ async function checkCrypto() {
   }
 }
 
-async function derive(password: string, salt: Uint8Array<ArrayBuffer>, usages: KeyUsage[]) {
+async function derive(password: string, salt: Uint8Array<ArrayBuffer>, kdf: Kdf, usages: KeyUsage[]) {
   const material = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(password),
@@ -95,7 +144,7 @@ async function derive(password: string, salt: Uint8Array<ArrayBuffer>, usages: K
     ['deriveKey'],
   )
   return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt, iterations: kdf.iterations, hash: kdf.hash },
     material,
     { name: 'AES-GCM', length: 256 },
     false,

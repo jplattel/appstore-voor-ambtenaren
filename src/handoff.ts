@@ -48,6 +48,7 @@ export function setHandoffSource(next: HandoffSource | null) {
 const databaseName = 'ava-handoff'
 const storeName = 'files'
 const param = 'handoff'
+const pendingKey = 'ava-handoff-pending'
 const keepMs = 10 * 60 * 1000
 const readyMs = 5000
 const readyType = 'ava-handoff-ready'
@@ -160,13 +161,20 @@ export function startHandoff() {
   if (!listening) {
     listening = true
     window.addEventListener('message', onMessage)
+    window.addEventListener('pagehide', () => {
+      void clearHandoff()
+    })
   }
   const current = new URL(window.location.href)
   const token = current.searchParams.get(param)
-  if (!token) return
+  if (!token) {
+    void clearHandoff()
+    return
+  }
   current.searchParams.delete(param)
   const clean = `${current.pathname}${current.search}${current.hash}`
   window.history.replaceState(null, '', clean)
+  void clearHandoff(token)
   void take(token)
     .then((files) => {
       if (files && files.length > 0) deliver(files)
@@ -229,6 +237,98 @@ function database() {
   })
 }
 
+async function existingDatabase() {
+  if (typeof indexedDB === 'undefined') return null
+  if (typeof indexedDB.databases === 'function') {
+    try {
+      const databases = await indexedDB.databases()
+      if (!databases.some((entry) => entry.name === databaseName)) return null
+    } catch {
+      /* Val terug op openen; sommige browsers weigeren databases(). */
+    }
+  }
+  try {
+    return await database()
+  } catch {
+    return null
+  }
+}
+
+/* Een overdracht die nog loopt (token in de adresbalk, of net opgeslagen voor
+   een ander venster) blijft staan tot de ontvanger hem ophaalt. Al het andere
+   in de hand-off-opslag verdwijnt zodra de app sluit of opnieuw opent. */
+function readPending(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(pendingKey)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object') return {}
+    const now = Date.now()
+    const pending: Record<string, number> = {}
+    for (const [token, expires] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof expires === 'number' && expires > now) pending[token] = expires
+    }
+    return pending
+  } catch {
+    return {}
+  }
+}
+
+function writePending(pending: Record<string, number>) {
+  try {
+    if (Object.keys(pending).length === 0) localStorage.removeItem(pendingKey)
+    else localStorage.setItem(pendingKey, JSON.stringify(pending))
+  } catch {
+    /* Zonder localStorage ruimt de TTL het later op. */
+  }
+}
+
+function trackPending(token: string) {
+  const pending = readPending()
+  pending[token] = Date.now() + keepMs
+  writePending(pending)
+}
+
+function untrackPending(token: string) {
+  const pending = readPending()
+  if (!(token in pending)) return
+  delete pending[token]
+  writePending(pending)
+}
+
+async function clearHandoff(keepToken?: string) {
+  const pending = readPending()
+  writePending(pending)
+  const db = await existingDatabase()
+  if (!db) return
+  try {
+    await new Promise<void>((resolve) => {
+      const now = Date.now()
+      const tx = db.transaction(storeName, 'readwrite')
+      const store = tx.objectStore(storeName)
+      const cursor = store.openCursor()
+      cursor.onsuccess = () => {
+        const at = cursor.result
+        if (!at) return
+        const token = String(at.key)
+        const entry = at.value as Entry
+        const expires = pending[token]
+        const inFlight = token === keepToken || (typeof expires === 'number' && expires > now)
+        const expired = !entry?.created || entry.created + keepMs < now
+        if (!inFlight || expired) at.delete()
+        at.continue()
+      }
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => resolve()
+      tx.onabort = () => resolve()
+    })
+  } catch {
+    /* Niets op te ruimen. */
+  } finally {
+    db.close()
+  }
+}
+
 function newToken() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
@@ -245,6 +345,7 @@ async function stash(files: File[]) {
       tx.onerror = () => reject(tx.error)
       tx.onabort = () => reject(tx.error)
     })
+    trackPending(token)
     // Eerst opruimen, dan sluiten: een transactie op een gesloten verbinding
     // wordt afgebroken en dan verdwijnen verlopen tokens nooit.
     await dropOld(db)
@@ -257,21 +358,23 @@ async function stash(files: File[]) {
 async function take(token: string) {
   const db = await database()
   try {
-    return await new Promise<File[] | null>((resolve, reject) => {
+    const files = await new Promise<File[] | null>((resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite')
       const store = tx.objectStore(storeName)
       const request = store.get(token)
-      let files: File[] | null = null
+      let taken: File[] | null = null
       request.onsuccess = () => {
         const entry = request.result as Entry | undefined
-        files = entry?.files ?? null
+        taken = entry?.files ?? null
         store.delete(token)
       }
       request.onerror = () => reject(request.error)
-      tx.oncomplete = () => resolve(files)
+      tx.oncomplete = () => resolve(taken)
       tx.onerror = () => reject(tx.error)
       tx.onabort = () => reject(tx.error)
     })
+    untrackPending(token)
+    return files
   } finally {
     db.close()
   }

@@ -3,10 +3,10 @@
    de echte bytes bij, zodat het voorbeeld, de PDF en de PowerPoint hetzelfde
    beeld laten zien.
 
-   Er zijn drie bronnen: een .ocideck-pakket (een zip met daarin de beelden),
-   losse bestanden die je kiest of neerzet, en wat er nog van de vorige keer in
-   de opslag van de browser staat. Alles wordt PNG of JPEG, want alleen die twee
-   kennen de PDF en de PowerPoint. */
+   Er zijn twee bronnen: een .ocideck-pakket (een zip met daarin de beelden) en
+   losse bestanden die je kiest of neerzet. Alles wordt PNG of JPEG, want alleen
+   die twee kennen de PDF en de PowerPoint. De beelden staan alleen in het
+   geheugen, niet in de opslag van de browser. */
 
 import JSZip from 'jszip'
 
@@ -220,111 +220,28 @@ export function uniqueImages(library: ImageLibrary) {
   return images
 }
 
-/* De beelden blijven in de opslag van de browser staan, zodat ze niet weg zijn
-   als je het tabblad sluit. De tekst staat in localStorage; bytes passen daar
-   niet in, dus die gaan naar IndexedDB. Lukt dat niet, dan werkt de app gewoon
-   verder met de beelden in het geheugen. */
+/* De beelden staan alleen in het geheugen. Zo blijft er na het sluiten van
+   het tabblad niets van een presentatie in de browseropslag achter. Wat een
+   eerdere versie nog in IndexedDB had staan, wordt bij openen en sluiten
+   gewist. */
 
 const databaseName = 'presentatie'
-const storeName = 'afbeeldingen'
 
-type StoredImage = {
-  key: string
-  name: string
-  mime: DeckImage['mime']
-  width: number
-  height: number
-  bytes: ArrayBuffer
-}
-
-function database(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+export function forgetImages(): Promise<void> {
+  return new Promise((resolve) => {
     if (typeof indexedDB === 'undefined') {
-      reject(new Error('Geen opslag in deze browser.'))
+      resolve()
       return
     }
-    const request = indexedDB.open(databaseName, 1)
-    request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'key' })
+    let request: IDBOpenDBRequest
+    try {
+      request = indexedDB.deleteDatabase(databaseName)
+    } catch {
+      resolve()
+      return
     }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('De opslag ging niet open.'))
+    request.onsuccess = () => resolve()
+    request.onerror = () => resolve()
+    request.onblocked = () => resolve()
   })
-}
-
-function done(transaction: IDBTransaction) {
-  return new Promise<void>((resolve, reject) => {
-    transaction.oncomplete = () => resolve()
-    transaction.onerror = () => reject(transaction.error ?? new Error('De opslag weigerde het beeld.'))
-    transaction.onabort = () => reject(transaction.error ?? new Error('De opslag is afgebroken.'))
-  })
-}
-
-export async function rememberImages(library: ImageLibrary): Promise<boolean> {
-  const images = uniqueImages(library)
-  try {
-    const db = await database()
-    const transaction = db.transaction(storeName, 'readwrite')
-    const store = transaction.objectStore(storeName)
-    for (const image of images) {
-      store.put({
-        key: image.key,
-        name: image.name,
-        mime: image.mime,
-        width: image.width,
-        height: image.height,
-        bytes: image.bytes.slice().buffer,
-      } satisfies StoredImage)
-    }
-    await done(transaction)
-    db.close()
-    return true
-  } catch {
-    // Te groot, geen toestemming of geen IndexedDB: het geheugen is genoeg.
-    return false
-  }
-}
-
-export async function restoreImages(): Promise<ImageLibrary> {
-  const library: ImageLibrary = new Map()
-  try {
-    const db = await database()
-    const transaction = db.transaction(storeName, 'readonly')
-    const request = transaction.objectStore(storeName).getAll()
-    const stored = await new Promise<StoredImage[]>((resolve, reject) => {
-      request.onsuccess = () => resolve((request.result ?? []) as StoredImage[])
-      request.onerror = () => reject(request.error)
-    })
-    db.close()
-    for (const item of stored) {
-      if (!item?.key || !item.bytes) continue
-      const image = makeImage({
-        key: item.key,
-        name: item.name ?? item.key,
-        mime: item.mime === 'image/jpeg' ? 'image/jpeg' : 'image/png',
-        bytes: new Uint8Array(item.bytes),
-        width: item.width,
-        height: item.height,
-      })
-      library.set(image.key, image)
-      const name = image.key.split('/').pop() ?? ''
-      if (name && !library.has(name)) library.set(name, image)
-    }
-  } catch {
-    // Zonder opgeslagen beelden begint de app met een lege bibliotheek.
-  }
-  return library
-}
-
-export async function forgetImages() {
-  try {
-    const db = await database()
-    const transaction = db.transaction(storeName, 'readwrite')
-    transaction.objectStore(storeName).clear()
-    await done(transaction)
-    db.close()
-  } catch {
-    // Niets op te ruimen.
-  }
 }

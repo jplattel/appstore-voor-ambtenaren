@@ -3,7 +3,7 @@ import { setExampleFiller } from '@shared/exampleFill'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { example } from './example'
 import { forget, preload, protect, restoreTable, reveal, snapshotTable, tableSize } from './guard'
-import { openKey, sealKey } from './keyfile'
+import { openKey, passwordHint, passwordIsStrong, sealKey } from './keyfile'
 
 /* De tekst wordt per modelvenster gescand en de voortgang staat in de melding,
    dus een lang verslag mag. Honderdduizend tekens is ongeveer twintig
@@ -251,13 +251,17 @@ export function App() {
             type="password"
             value={password}
             autocomplete="new-password"
+            aria-describedby="wachtwoord-eis"
             onInput={(event) => setPassword(event.currentTarget.value)}
           />
         </label>
+        <p class="meta" id="wachtwoord-eis">
+          {passwordHint}
+        </p>
         <p class="actions">
           <button
             type="button"
-            disabled={busy || password.trim().length < 8 || tableSize() === 0}
+            disabled={busy || !passwordIsStrong(password) || tableSize() === 0}
             onClick={() => void saveKey()}
           >
             Bewaar sleutel

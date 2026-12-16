@@ -58,6 +58,9 @@ jobs:
       - name: Zwart lakken rewriting tests
         run: node --experimental-strip-types scripts/test-zwart-lakken-redact.mjs
 
+      - name: Verberg gegevens keyfile tests
+        run: node --experimental-strip-types scripts/test-verberg-keyfile.mjs
+
       - name: Zwart lakken browser regressions
         run: node scripts/test-zwart-lakken-browser.mjs
 
