@@ -70,6 +70,12 @@ function chromeArgs(profile, proxyPort) {
     '--metrics-recording-only',
     '--no-first-run',
     '--no-default-browser-check',
+    '--disable-gpu',
+    '--disable-software-rasterizer',
+    '--password-store=basic',
+    '--use-mock-keychain',
+    '--disable-breakpad',
+    '--disable-crash-reporter',
     '--disable-features=Translate,OptimizationHints,MediaRouter,InterestFeedContentSuggestions,AutofillServerCommunication,CertificateTransparencyComponentUpdater,NetworkPrediction,NetworkTimeServiceQuerying',
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
     `--proxy-server=http://127.0.0.1:${proxyPort}`,
@@ -86,50 +92,69 @@ async function launchChrome(temp, proxyPort) {
     ? [process.env.CHROME_BIN]
     : ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']
   let lastError
-  for (const [index, binary] of candidates.entries()) {
-    const profile = path.join(temp, `profile-${index}`)
-    let child
-    try {
-      child = spawn(binary, chromeArgs(profile, proxyPort), { stdio: ['ignore', 'ignore', 'pipe'] })
-    } catch (error) {
-      lastError = error
-      continue
-    }
-    let diagnostics = ''
-    let spawnError = null
-    child.on('error', (error) => {
-      spawnError = error
-    })
-    child.stderr.on('data', (data) => {
-      diagnostics = (diagnostics + String(data)).slice(-4000)
-    })
-
-    let port = null
-    const deadline = Date.now() + 20_000
-    while (Date.now() < deadline && !spawnError && child.exitCode === null) {
+  let profileIndex = 0
+  for (const binary of candidates) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const profile = path.join(temp, `profile-${profileIndex}`)
+      profileIndex += 1
+      let child
       try {
-        const text = await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')
-        const line = text.split('\n')[0].trim()
-        if (line) {
-          port = line
+        child = spawn(binary, chromeArgs(profile, proxyPort), { stdio: ['ignore', 'ignore', 'pipe'] })
+      } catch (error) {
+        lastError = error
+        continue
+      }
+      let diagnostics = ''
+      let spawnError = null
+      let detectedPort = null
+      child.on('error', (error) => {
+        spawnError = error
+      })
+      child.stderr.on('data', (data) => {
+        diagnostics = (diagnostics + String(data)).slice(-4000)
+        const match = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(diagnostics)
+        if (match) detectedPort = match[1]
+      })
+
+      let port = null
+      const timeoutMs = 45_000
+      const started = Date.now()
+      const deadline = started + timeoutMs
+      while (Date.now() < deadline && !spawnError && child.exitCode === null) {
+        try {
+          const text = await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')
+          const line = text.split('\n')[0].trim()
+          if (line) {
+            port = line
+            break
+          }
+        } catch {
+          /* de browser schrijft het bestand pas als hij luistert */
+        }
+        if (detectedPort) {
+          port = detectedPort
           break
         }
-      } catch {
-        /* de browser schrijft het bestand pas als hij luistert */
+        await sleep(100)
       }
-      await sleep(100)
-    }
 
-    if (port) return { child, port, diagnostics: () => diagnostics }
-    lastError = new Error(
-      `${binary} wilde niet starten` +
-        (spawnError ? `: ${spawnError.message}` : ` (${diagnostics.trim().slice(-300)})`) +
-        ' Zet CHROME_BIN naar een Chrome of Chromium als het pad anders is.',
-    )
-    try {
-      child.kill('SIGKILL')
-    } catch {
-      /* al weg */
+      if (port) return { child, port, diagnostics: () => diagnostics }
+      const reason = spawnError
+        ? spawnError.message
+        : child.exitCode !== null
+          ? `proces stopte met code ${child.exitCode}`
+          : `geen DevTools-poort binnen ${Math.round(timeoutMs / 1000)} seconden (${Date.now() - started} ms)`
+      lastError = new Error(
+        `${binary} wilde niet starten: ${reason}` +
+          (diagnostics.trim() ? ` — ${diagnostics.trim().slice(-800)}` : '') +
+          ' Zet CHROME_BIN naar een Chrome of Chromium als het pad anders is.',
+      )
+      try {
+        child.kill('SIGKILL')
+      } catch {
+        /* al weg */
+      }
+      await sleep(200)
     }
   }
   throw lastError ?? new Error('Geen Chrome gevonden')
