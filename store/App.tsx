@@ -250,6 +250,12 @@ export function App() {
           is voor jouw situatie, je organisatie en de gegevens die je erin zet. De apps worden aangeboden zoals ze zijn,
           zonder garantie op veiligheid of werking.
         </p>
+        <p class="status error" role="note">
+          <strong>Let op: oude PDF's van Zwart lakken.</strong> De PDF-lakfunctie van eerdere versies van Zwart lakken
+          bleek niet veilig: de oorspronkelijke tekst kan nog in het gelakte PDF-bestand zitten. Verwijder PDF's die je
+          met een eerdere versie van Zwart lakken hebt gelakt, deel ze niet, en verwijder een oude download van de app.
+          De nieuwste versie van Zwart lakken verwerkt geen PDF- of Word-bestanden meer.
+        </p>
         <DownloadDialog
           open={downloadOpen}
           apps={apps}

@@ -52,6 +52,7 @@
       "heading": "Controleren of een bestand klopt",
       "paragraphs": [
         "Elke app is één HTML-bestand dat je downloadt en daarna zonder internet opent. Wat je in een app doet, blijft op je eigen computer. Er gaat niets naar een server.",
+        "Oudere versies van Zwart lakken konden PDF’s lakken, maar die export bleek niet veilig: de oorspronkelijke tekst kan nog in het gelakte PDF-bestand aanwezig zijn. Heb je met een eerdere versie een PDF gelakt? Verwijder dat bestand en deel het niet; behandel het als niet gelakt. Verwijder ook een oude download van de app en haal de nieuwste versie op; die verwerkt geen PDF- of Word-bestanden meer.",
         "Geen enkele app gaat het netwerk op: de browser sluit het netwerk in de app af, en na elke build wordt gecontroleerd dat geen enkele app iets probeert op te halen of te versturen. Je kunt de internetverbinding uitzetten voordat je een app opent; hij werkt dan precies hetzelfde.",
         "Deze pagina zelf haalt iets op als je hier een zip met apps samenstelt: dan komen de gekozen bestanden van de plek waar ze staan. De apps in die zip doen dat niet.",
         "Tijdelijke bestanden en afbeeldingen die een app in de browseropslag zet, worden gewist als je het tabblad sluit. Alleen kleine voorkeuren, instellingen en een concepttekst kunnen op dit apparaat bewaard blijven.",
