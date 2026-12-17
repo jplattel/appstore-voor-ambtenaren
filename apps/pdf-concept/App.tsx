@@ -1,4 +1,4 @@
-import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, useHandoff, usePasteFiles, type Notice } from '@shared/_components'
+import { downloadBlob, DropZone, Sidebar, SidebarSection, Status, usePasteFiles, type Notice } from '@shared/_components'
 import { asFileList, setExampleFiller } from '@shared/exampleFill'
 import { acceptHandoff } from '@shared/handoff'
 import { samplePdf } from '@shared/samplePdf'
@@ -142,23 +142,6 @@ export function App() {
     }
   }
 
-  /* De kaart onderaan geeft de gestempelde PDF door, zonder eerst op te slaan. */
-  useHandoff({
-    ready: bytes !== null && watermarkLabel(text) !== '' && !busy,
-    hint: 'Open een PDF en kies een stempel.',
-    send: async () => {
-      if (!bytes || watermarkLabel(text) === '') return null
-      setBusy(true)
-      try {
-        const stamped = await stampPdf(bytes, { text, color, strength, scope, pageIndex: page })
-        return [
-          new File([new Uint8Array(stamped)], pdfName(fileName, '-concept'), { type: 'application/pdf' }),
-        ]
-      } finally {
-        setBusy(false)
-      }
-    },
-  })
 
   return (
     <div class="stack">

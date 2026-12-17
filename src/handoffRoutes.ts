@@ -14,13 +14,11 @@
 export type HandoffRoute = { from: string; to: string; label: string }
 
 export const handoffRoutes: HandoffRoute[] = [
-  // Een PDF doorgeven: tekenen, verkleinen, de persoonsgegevens eruit halen,
-  // en daarna de pagina's als beeld.
+  // Een PDF doorgeven: tekenen, verkleinen, stempelen en daarna de pagina's
+  // als beeld.
   { from: 'edit-pdf', to: 'pdf-tekenen', label: 'Teken op deze PDF' },
   { from: 'edit-pdf', to: 'pdf-verkleinen', label: 'Open in PDF verkleinen' },
-  { from: 'edit-pdf', to: 'zwart-lakken', label: 'Zwart lakken' },
   { from: 'edit-pdf', to: 'pdf-concept', label: 'Concept stempelen' },
-  { from: 'pdf-concept', to: 'zwart-lakken', label: 'Zwart lakken' },
   { from: 'pdf-tekenen', to: 'pdf-verkleinen', label: 'Open in PDF verkleinen' },
   { from: 'pdf-verkleinen', to: 'pdf-naar-afbeelding', label: 'Naar afbeeldingen' },
   { from: 'pdf-naar-afbeelding', to: 'edit-image', label: 'Bewerken' },
@@ -40,7 +38,6 @@ export const handoffRoutes: HandoffRoute[] = [
 
   // Wat geen PDF is maar er wel een wordt, gaat rechtstreeks naar PDF bewerken.
   { from: 'convert-documents', to: 'edit-pdf', label: 'Naar PDF bewerken' },
-  { from: 'convert-documents', to: 'zwart-lakken', label: 'Zwart lakken' },
   { from: 'qr-code', to: 'edit-pdf', label: 'Naar PDF' },
   { from: 'mbox-statistieken', to: 'edit-pdf', label: 'Naar PDF' },
 

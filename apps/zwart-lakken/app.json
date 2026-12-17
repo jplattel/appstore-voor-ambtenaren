@@ -1,7 +1,13 @@
 {
   "title": "Zwart lakken",
-  "description": "Vind namen, nummers en adressen in een tekst, PDF of Word-bestand en zet er zwarte balken over.",
-  "version": "2.9.3",
-  "contributors": ["Joost Plattel", "EAI"],
-  "tags": ["Tekst", "Document", "Controleren"]
+  "description": "Vind namen, nummers en adressen in een tekst en zet er zwarte balken over.",
+  "version": "3.0.0",
+  "contributors": [
+    "Joost Plattel",
+    "EAI"
+  ],
+  "tags": [
+    "Tekst",
+    "Controleren"
+  ]
 }

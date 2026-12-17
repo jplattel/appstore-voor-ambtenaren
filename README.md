@@ -2,6 +2,12 @@
 
 A static store of offline apps. Each app builds to one HTML file with its JavaScript, CSS, and WASM inlined. Someone can download that file and open it via `file://`. `dist/` is the site you publish.
 
+## Security reviews
+
+We are looking for security auditors and penetration testers to review and test these apps. You are invited to test them: the source is in `apps/`, every app is a single self-contained HTML file that runs offline from `file://`, and the build and browser checks in `npm run build` and `npm run check-offline` describe the guarantees we try to enforce.
+
+If you find a vulnerability, please report it privately before public disclosure: use GitHub private vulnerability reporting (Security tab) if it is enabled, or email the address in `site.json`. Do not post vulnerability details in a public issue. Use only test data, never real personal data or production secrets, and only test systems you are allowed to test.
+
 ## Use at your own risk
 
 Every app is provided as-is, without warranty of any kind. It is your own decision and responsibility to judge whether an app is safe and suitable for your situation, your organisation's rules, and the data you put into it. Review the source, test with non-sensitive data, keep backups, and do not rely on a single app as the only safeguard for confidential information.
