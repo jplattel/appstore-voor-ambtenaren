@@ -245,6 +245,11 @@ export function App() {
             </button>
           </p>
         </header>
+        <p class="status warning" role="note">
+          Gebruik van een app is je eigen afweging en verantwoordelijkheid. Controleer zelf of een app veilig en geschikt
+          is voor jouw situatie, je organisatie en de gegevens die je erin zet. De apps worden aangeboden zoals ze zijn,
+          zonder garantie op veiligheid of werking.
+        </p>
         <DownloadDialog
           open={downloadOpen}
           apps={apps}

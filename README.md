@@ -2,6 +2,10 @@
 
 A static store of offline apps. Each app builds to one HTML file with its JavaScript, CSS, and WASM inlined. Someone can download that file and open it via `file://`. `dist/` is the site you publish.
 
+## Use at your own risk
+
+Every app is provided as-is, without warranty of any kind. It is your own decision and responsibility to judge whether an app is safe and suitable for your situation, your organisation's rules, and the data you put into it. Review the source, test with non-sensitive data, keep backups, and do not rely on a single app as the only safeguard for confidential information.
+
 ## Setup
 
 ```bash
