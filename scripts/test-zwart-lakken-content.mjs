@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { PDFArray, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib'
-import { readContent, tokenize, operators, writeContent } from '../apps/zwart-lakken/pdf-content.ts'
+import { readContent, tokenize, operators, writeContent, unreferencedObjects } from '../apps/zwart-lakken/pdf-content.ts'
 import { printedPdf } from './tests/printed-pdf.ts'
 
 const bytesOf = (value) => Uint8Array.from(value, (character) => character.charCodeAt(0))
@@ -123,6 +123,46 @@ function roundTrip(bytes, label) {
   assert.throws(() => tokenize(bytesOf('12 )')), /./, 'stray ) must fail')
   assert.throws(() => tokenize(bytesOf('1 2 .5 ..3')), /./, 'unreadable number must fail')
   assert.throws(() => operators(tokenize(bytesOf('12 13'))), /./, 'operands without an operator must fail')
+}
+
+{
+  // Een vervangen contentstream mag niet als niet-gerefereerd object in het
+  // bestand achterblijven; anders staat de oorspronkelijke tekst er nog in.
+  const bytes = await fixture()
+  const source = await PDFDocument.load(bytes.slice())
+  const original = readContent(source, 0)
+  const out = await PDFDocument.create()
+  const [page] = await out.copyPages(source, [0])
+  out.addPage(page)
+  // Een gewijzigde stream, zodat de oude en de nieuwe bytes te onderscheiden zijn.
+  const replaced = original.map((part) => bytesOf(textOf(part) + '\n% changed'))
+  writeContent(out, 0, replaced)
+  const vulnerable = await PDFDocument.load((await out.save()).slice())
+  assert.ok(unreferencedObjects(vulnerable).length > 0, 'the fixture should expose the orphaned content stream')
+
+  const clean = await PDFDocument.create()
+  const pages = await clean.copyPages(out, out.getPageIndices())
+  for (const copy of pages) clean.addPage(copy)
+  const saved = await PDFDocument.load((await clean.save()).slice())
+  assert.deepEqual(unreferencedObjects(saved), [], 'orphaned content stream survived the copy')
+  const streams = saved.context
+    .enumerateIndirectObjects()
+    .map(([, object]) => object)
+    .filter((object) => object instanceof PDFRawStream)
+    .map((stream) => {
+      try {
+        return decodePDFRawStream(stream).decode()
+      } catch {
+        return null
+      }
+    })
+    .filter(Boolean)
+  for (const part of original) {
+    assert.ok(
+      !streams.some((stream) => Buffer.from(stream).equals(Buffer.from(part))),
+      'the original content stream is still in the file',
+    )
+  }
 }
 
 console.log('Content stream tokenizer regressions passed')

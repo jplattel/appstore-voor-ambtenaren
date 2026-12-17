@@ -1,8 +1,9 @@
 import JSZip from 'jszip'
-import { PDFDocument, PDFName, PDFString, StandardFonts, degrees, rgb, setTextRenderingMode, TextRenderingMode } from 'pdf-lib'
+import { PDFDocument, PDFName, PDFRawStream, PDFString, StandardFonts, decodePDFRawStream, degrees, rgb, setTextRenderingMode, TextRenderingMode } from 'pdf-lib'
 import { getDocument, VerbosityLevel } from 'pdfjs-dist'
 import { loadPdf, redactPdf } from '../../apps/zwart-lakken/pdf'
 import { loadDocx, redactDocx } from '../../apps/zwart-lakken/docx'
+import { readContent, unreferencedObjects } from '../../apps/zwart-lakken/pdf-content'
 import { printedPdf } from './printed-pdf'
 
 const flat = (text: string) => text.replace(/\s+/g, '')
@@ -195,6 +196,23 @@ async function main() {
     const two = await raster(prepared.bytes, 2)
     assert(prepared.rewritten === 1 && prepared.painted === 0, 'expected the page to be rewritten, not painted: ' + JSON.stringify({ rewritten: prepared.rewritten, painted: prepared.painted }))
     assert(prepared.previews.length === 1 && prepared.previews[0].page === 1, 'expected one preview')
+    const exportedPdf = await PDFDocument.load(prepared.bytes.slice())
+    assert(unreferencedObjects(exportedPdf).length === 0, 'export contains unreferenced PDF objects')
+    const sameBytes = (left: Uint8Array, right: Uint8Array) => left.length === right.length && left.every((value, index) => value === right[index])
+    const oldStreams = readContent(await PDFDocument.load(bytes.slice()), 0)
+    const decodedStreams = exportedPdf.context
+      .enumerateIndirectObjects()
+      .flatMap(([, object]) => {
+        if (!(object instanceof PDFRawStream)) return []
+        try {
+          return [decodePDFRawStream(object).decode()]
+        } catch {
+          return []
+        }
+      })
+    for (const old of oldStreams) {
+      assert(!decodedStreams.some((stream) => sameBytes(stream, old)), 'original content stream with the redacted name remains in the export')
+    }
     const redacted = textOf(one.content)
     assert(!flat(redacted).includes('JanJansen'), 'Name survived in the text layer')
     assert(flat(redacted).includes('Besluitopaanvraag'), 'Rewritten page lost its other text')

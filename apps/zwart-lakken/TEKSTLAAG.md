@@ -158,6 +158,9 @@ Per pagina met een balk probeert `pdf.ts` eerst C:
    `re`/`f` toegevoegd, zodat resterende state ze niet kan beïnvloeden.
 4. De pagina wordt als *kopie* in het exportbestand gezet (zo blijven bijlagen
    en metadata buiten het resultaat) en de content stream wordt vervangen.
+5. Omdat pdf-lib ook objecten opslaat waarnaar niets meer verwijst, worden de
+   pagina's daarna nog één keer naar een leeg document gekopieerd. De oude
+   contentstream met de gelakte tekst komt zo niet in het bestand terecht.
 
 De balken zijn 8% breder dan de advance-box van de glyphs: inkt kan links van
 de oorsprong steken (de J in de fixture doet dat) en dan zou de beeldcontrole
@@ -168,6 +171,8 @@ inkt buiten de balk vinden.
 Voor een herschreven pagina wordt het exportbestand opnieuw geopend en:
 
 - moet de tekst gelijk zijn aan de bron min precies de verwijderde glyphs;
+- mag het bestand geen niet-gerefereerde objecten bevatten, zodat een oude
+  contentstream met de gelakte tekst er niet in kan achterblijven;
 - wordt de pagina twee keer gerenderd (bron en export) en pixel voor pixel
   vergeleken: buiten de balken identiek, binnen de balken ondoorzichtig zwart.
 

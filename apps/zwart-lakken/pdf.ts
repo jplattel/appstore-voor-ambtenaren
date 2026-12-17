@@ -15,7 +15,7 @@ import {
 } from 'pdf-lib'
 import { getDocument, OPS, VerbosityLevel, type PageViewport } from 'pdfjs-dist'
 import { WorkerMessageHandler } from 'pdfjs-dist/build/pdf.worker.mjs'
-import { writePageContent } from './pdf-content'
+import { unreferencedObjects, writePageContent } from './pdf-content'
 import { type Range } from './paint'
 import { checkedRanges, textUnits, trackGlyphs, unsafePdf, verifyBlack, type LayerGlyph, type PixelRect, type TextRun } from './pdf-glyphs'
 import { redactPageText, type Bar } from './pdf-redact'
@@ -154,7 +154,14 @@ export async function redactPdf(source: PdfSource, ranges: readonly Range[], onP
       checks.push({ kind: 'painted', ...geometry, layer })
     }
     if (!checks.some((check) => check.kind === 'rewritten' || (check.kind === 'painted' && check.marks.length))) unsafePdf()
-    const bytes = await out.save()
+    // pdf-lib saves every indirect object it knows, also objects that are no
+    // longer referenced after replacing a content stream. Copy the pages one
+    // last time into an empty document so an old stream with the redacted text
+    // can never travel into the exported file.
+    const clean = await PDFDocument.create()
+    const pages = await clean.copyPages(out, out.getPageIndices())
+    for (const page of pages) clean.addPage(page)
+    const bytes = await clean.save()
     const previews = await verifyExport(bytes, current.bytes, checks)
     return { bytes, previews, rewritten, painted: paintedPages }
   } catch (cause) {
@@ -391,6 +398,13 @@ async function verifyExport(bytes: Uint8Array, source: Uint8Array, checks: reado
   try {
     const pdf = await task.promise
     const before = await original.promise
+    let exportedDocument: PDFDocument
+    try {
+      exportedDocument = await PDFDocument.load(bytes.slice())
+    } catch {
+      verificationFailed()
+    }
+    if (unreferencedObjects(exportedDocument).length > 0) verificationFailed()
     const attachments = await pdf.getAttachments()
     if (pdf.numPages !== checks.length || before.numPages !== checks.length || (attachments && Object.keys(attachments).length)) unsafePdf()
     for (let index = 0; index < checks.length; index++) {

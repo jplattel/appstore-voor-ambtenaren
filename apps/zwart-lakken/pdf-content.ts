@@ -1,4 +1,4 @@
-import { PDFArray, PDFName, PDFRawStream, decodePDFRawStream, type PDFDocument, type PDFObject, type PDFPage } from 'pdf-lib'
+import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream, type PDFDocument, type PDFObject, type PDFPage } from 'pdf-lib'
 
 /**
  * Just enough PDF content-stream syntax to find and rewrite text operators.
@@ -183,6 +183,49 @@ export function operators(tokens: readonly Token[]): Operation[] {
   }
   if (operands.length) contentFailed('Operanden zonder operator aan het eind van de paginastream.')
   return result
+}
+
+/**
+ * Indirect objects that nothing in the document points to any more.
+ *
+ * pdf-lib writes every indirect object it knows when saving, so an object
+ * that is left behind after a content stream is replaced stays in the file.
+ * Copying the finished pages into a clean document drops those objects; this
+ * check proves the output contains none of them.
+ */
+export function unreferencedObjects(pdf: PDFDocument): PDFRef[] {
+  const reachable = new Set<string>()
+  const pending: PDFObject[] = []
+  const visit = (value: PDFObject | undefined) => {
+    if (!value) return
+    if (value instanceof PDFRef) {
+      const key = value.toString()
+      if (reachable.has(key)) return
+      reachable.add(key)
+      const target = pdf.context.lookup(value)
+      if (target) pending.push(target)
+      return
+    }
+    if (value instanceof PDFDict) {
+      for (const child of value.values()) visit(child)
+      return
+    }
+    if (value instanceof PDFArray) {
+      for (const child of value.asArray()) visit(child)
+      return
+    }
+    if (value instanceof PDFStream) visit(value.dict)
+  }
+  const trailer = pdf.context.trailerInfo
+  visit(trailer.Root)
+  visit(trailer.Info)
+  visit(trailer.Encrypt)
+  visit(trailer.ID)
+  while (pending.length > 0) visit(pending.pop())
+  return pdf.context
+    .enumerateIndirectObjects()
+    .filter(([reference]) => !reachable.has(reference.toString()))
+    .map(([reference]) => reference)
 }
 
 /** The decoded content streams of one page, joined as the PDF spec says. */
