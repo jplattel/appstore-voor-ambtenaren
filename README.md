@@ -99,7 +99,7 @@ Agents working in this repo should follow `AGENTS.md`.
 
 ## Publish
 
-Upload the contents of `dist/`. `index.html` is the store. `apps/<slug>.html` is a downloadable app. `store.zip` is that index plus every app and its SHA-256 file. “Download alle apps” opens a list. Leaving every app ticked downloads `store.zip`. Unticking apps packs a smaller zip in the browser, and the index in that zip lists only those apps. No server routes are required. The store page may read its own files. Each app still cannot.
+Upload the contents of `dist/`. `index.html` is the store. `apps/<slug>.html` is an app. The download buttons and the download dialog are temporarily removed from the store, so people use the apps from the store page for now. `store.zip` (the index plus every app and its SHA-256 file) is still built and published with releases, but the store page does not link to it. No server routes are required. Each app still cannot read anything else.
 
 ### Deploy
 
@@ -111,7 +111,7 @@ Upload the contents of `dist/`. `index.html` is the store. `apps/<slug>.html` is
 | `DEPLOY_USER` | the user to log in as, for example `root` |
 | `DEPLOY_HOST` | the host name or address of the server |
 
-Every link in the store is relative (`./apps/<slug>.html`, `./store.zip`), so the files can sit in any folder. The subdomain is served at its root, so `index.html` answers on `/` and nothing needs rewriting.
+Every link in the store is relative (`./apps/<slug>.html`), so the files can sit in any folder. The subdomain is served at its root, so `index.html` answers on `/` and nothing needs rewriting.
 
 The copy uses `--delete`, so the served folder holds exactly what `dist/` holds: an app that is removed from the repository also disappears from the site. Keep nothing else in that folder.
 

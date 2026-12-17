@@ -7,17 +7,13 @@ import { AppSettings } from '@shared/AppSettings'
 import { BrandHeader } from '@shared/BrandHeader'
 import { StoreFooter } from '@shared/StoreFooter'
 import { CardArt, cardArtKind, tagArt } from './CardArt'
-import { DownloadDialog } from './DownloadDialog'
 import { HandoffViews } from './HandoffViews'
 import { IdeaForm } from './IdeaForm'
-import { readStorePick } from './pick'
 
 const modules = import.meta.glob('../apps/*/app.json', {
   eager: true,
   import: 'default',
 }) as Record<string, AppMeta>
-
-const storePick = readStorePick()
 
 const apps = Object.entries(modules)
   .map(([file, meta]) => {
@@ -25,7 +21,6 @@ const apps = Object.entries(modules)
     if (!slug) throw new Error(`Cannot read slug from ${file}`)
     return { slug, ...meta, hash: hashes[slug], bytes: sizes[slug] }
   })
-  .filter((app) => storePick === null || storePick.includes(app.slug))
   .sort((left, right) => left.title.localeCompare(right.title, 'nl'))
 
 const tags = [...new Set(apps.flatMap((app) => app.tags))].sort((left, right) => left.localeCompare(right, 'nl'))
@@ -64,10 +59,10 @@ function versionLine(app: { version?: string; stage?: string }) {
   return parts.join(' · ')
 }
 
-// De grootte staat naast de versie, zodat je voor het downloaden weet waar je
-// aan begint: een paar apps dragen een model van tientallen megabytes in het
-// bestand. De getallen komen uit scripts/build.mjs en zijn er alleen in de
-// gebouwde winkel; in de ontwikkelserver staat er niets.
+// De grootte staat naast de versie, zodat je weet waar je aan begint: een
+// paar apps dragen een model van tientallen megabytes in het bestand. De
+// getallen komen uit scripts/build.mjs en zijn er alleen in de gebouwde winkel;
+// in de ontwikkelserver staat er niets.
 const sizeFormat = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 })
 const smallSizeFormat = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 0 })
 
@@ -159,7 +154,6 @@ export function App() {
       return next
     })
   }
-  const [downloadOpen, setDownloadOpen] = useState(false)
   // De zoekopdracht waarmee iemand niets vond, gaat mee naar het ideeformulier:
   // de titel staat dan alvast klaar en hoeft niet opnieuw getypt te worden.
   const [ideaSeed, setIdeaSeed] = useState('')
@@ -239,11 +233,6 @@ export function App() {
       <main class="page">
         <header class="page-header">
           <h1>{site.name}</h1>
-          <p class="actions download-open">
-            <button type="button" class="secondary" aria-haspopup="dialog" onClick={() => setDownloadOpen(true)}>
-              Download alle apps
-            </button>
-          </p>
         </header>
         <p class="status warning" role="note">
           Gebruik van een app is je eigen afweging en verantwoordelijkheid. Controleer zelf of een app veilig en geschikt
@@ -256,12 +245,6 @@ export function App() {
           met een eerdere versie van Zwart lakken hebt gelakt, deel ze niet, en verwijder een oude download van de app.
           De nieuwste versie van Zwart lakken verwerkt geen PDF- of Word-bestanden meer.
         </p>
-        <DownloadDialog
-          open={downloadOpen}
-          apps={apps}
-          completeZip={storePick === null}
-          onClose={() => setDownloadOpen(false)}
-        />
         <div class="tabs" role="tablist" aria-label={site.name}>
           {tabs.map((item) => (
             <button
@@ -597,19 +580,6 @@ function AppActions({
         <OpenIcon />
         {compact ? null : <span>Openen</span>}
       </a>
-      {import.meta.env.DEV ? null : (
-        <a
-          class="button secondary"
-          href={href}
-          download={`${app.slug}.html`}
-          aria-label="Downloaden"
-          title="Downloaden"
-          onClick={onOpen}
-        >
-          <DownloadIcon />
-          {compact ? null : <span>Downloaden</span>}
-        </a>
-      )}
       {onFavourite ? (
         <button
           type="button"
@@ -653,15 +623,6 @@ function OpenIcon() {
   )
 }
 
-function DownloadIcon() {
-  return (
-    <svg class="app-action-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path d="M8 2.5V9.5" />
-      <path d="M5 6.5L8 9.5L11 6.5" />
-      <path d="M2.75 10.5V12.25A1.25 1.25 0 0 0 4 13.5H12A1.25 1.25 0 0 0 13.25 12.25V10.5" />
-    </svg>
-  )
-}
 
 function AppTags({
   app,
