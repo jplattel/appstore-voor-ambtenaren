@@ -49,13 +49,15 @@
     {
       "id": "security",
       "label": "Beveiliging",
-      "heading": "Controleren of een bestand klopt",
+      "heading": "Beveiliging en controle",
       "paragraphs": [
         "Elke app is één HTML-bestand dat je downloadt en daarna zonder internet opent. Wat je in een app doet, blijft op je eigen computer. Er gaat niets naar een server.",
         "Geen enkele app gaat het netwerk op: de browser sluit het netwerk in de app af, en na elke build wordt gecontroleerd dat geen enkele app iets probeert op te halen of te versturen. Je kunt de internetverbinding uitzetten voordat je een app opent; hij werkt dan precies hetzelfde.",
         "Deze pagina zelf haalt iets op als je hier een zip met apps samenstelt: dan komen de gekozen bestanden van de plek waar ze staan. De apps in die zip doen dat niet.",
         "Tijdelijke bestanden en afbeeldingen die een app in de browseropslag zet, worden gewist als je het tabblad sluit. Alleen kleine voorkeuren, instellingen en een concepttekst kunnen op dit apparaat bewaard blijven.",
-        "Wil je zeker weten dat je hetzelfde bestand hebt als op deze pagina? Bij de download zit een klein tekstbestand met een code: een vingerafdruk van het bestand. Zijn die twee codes gelijk, dan is er niets aan het bestand veranderd."
+        "Wil je zeker weten dat je hetzelfde bestand hebt als op deze pagina? Bij de download zit een klein tekstbestand met een code: een vingerafdruk van het bestand. Zijn die twee codes gelijk, dan is er niets aan het bestand veranderd.",
+        "We zijn op zoek naar auditors en pentesters die de beveiliging van deze apps willen nalopen. Je bent van harte uitgenodigd om de apps te testen: de broncode staat op GitHub en elke app is één los HTML-bestand dat je zonder internet kunt openen.",
+        "Heb je een kwetsbaarheid gevonden? Meld die dan vertrouwelijk per e-mail via het adres op het tabblad Idee of via GitHub Security Advisories, voordat je hem openbaar maakt. Gebruik bij het testen alleen testgegevens en geen echte persoonsgegevens."
       ],
       "digests": true
     }

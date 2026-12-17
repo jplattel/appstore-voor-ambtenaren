@@ -300,10 +300,3 @@
   border-bottom: 0;
 }
 
-/* De PDF-pagina zelf heeft altijd de kleuren van het exportbestand. */
-.lak-preview {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--line);
-}
