@@ -107,6 +107,9 @@ export function DownloadDialog({
         zonder installatie en daarna zonder internet. Kies je een deel, dan toont de pagina in de zip alleen die
         apps.
       </p>
+      <p class="meta">
+        De apps worden regelmatig bijgewerkt en er komen nieuwe bij. Kom dus snel terug om te kijken of er een update is.
+      </p>
       {apps.length === 0 ? (
         <p>Geen apps om te downloaden.</p>
       ) : (
