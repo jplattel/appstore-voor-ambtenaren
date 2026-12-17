@@ -99,7 +99,7 @@ Agents working in this repo should follow `AGENTS.md`.
 
 ## Publish
 
-Upload the contents of `dist/`. `index.html` is the store. `apps/<slug>.html` is an app. The download buttons and the download dialog are temporarily removed from the store, so people use the apps from the store page for now. `store.zip` (the index plus every app and its SHA-256 file) is still built and published with releases, but the store page does not link to it. No server routes are required. Each app still cannot read anything else.
+Upload the contents of `dist/`. `index.html` is the store. `apps/<slug>.html` is an app. The download buttons and the download dialog are temporarily removed from the store, so people use the apps from the store page for now. `store.zip` (the index plus every app and its SHA-256 file) is still built, but publishing it as a GitHub Release is temporarily commented out in `release.yml` and the store page does not link to it. No server routes are required. Each app still cannot read anything else.
 
 ### Deploy
 
@@ -133,7 +133,7 @@ The three workflows have one job each, so nothing builds twice:
 | --- | --- | --- |
 | `ci.yml` | a pull request | checks package age, builds, checks offline traffic, the check to pass before merging |
 | `deploy.yml` | a push to `main` | refuses a commit that no merged pull request carries, then builds and copies `dist/` to the server |
-| `release.yml` | a tag `v*` | refuses the tag unless its commit is on `main`, then publishes `dist/store.zip` |
+| `release.yml` | a tag `v*` | refuses the tag unless its commit is on `main`; publishing `dist/store.zip` is temporarily commented out |
 
 `deploy.yml` and `release.yml` also check that they start from `main`. A manual run of the deploy on a work branch does nothing, and a tag on a work branch fails its check, so neither can put something live that did not come through `main`.
 
