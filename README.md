@@ -8,6 +8,14 @@ We are looking for security auditors and penetration testers to review and test 
 
 If you find a vulnerability, please report it privately before public disclosure: use GitHub private vulnerability reporting (Security tab) if it is enabled, or email the address in `site.json`. Do not post vulnerability details in a public issue. Use only test data, never real personal data or production secrets, and only test systems you are allowed to test.
 
+## Use at your own risk
+
+Every app is provided as-is, without warranty of any kind. It is your own decision and responsibility to judge whether an app is safe and suitable for your situation, your organisation's rules, and the data you put into it. Review the source, test with non-sensitive data, keep backups, and do not rely on a single app as the only safeguard for confidential information.
+
+## Security notice: old Zwart lakken PDFs
+
+Older versions of **Zwart lakken** could redact PDFs, but that export turned out not to be safe: the original text could remain in an unreferenced content stream and be recovered from the exported PDF. If you have a PDF that was redacted with an older version, **delete it and do not share it**; treat it as unredacted. Delete any old downloaded copy of `zwart-lakken.html` and download the current version, which no longer processes PDF or Word files.
+
 ## Setup
 
 ```bash
