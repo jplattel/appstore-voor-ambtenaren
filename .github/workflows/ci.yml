@@ -52,6 +52,9 @@ jobs:
       - name: Verberg gegevens keyfile tests
         run: node --experimental-strip-types scripts/test-verberg-keyfile.mjs
 
+      - name: Geluidsbewerker unit tests
+        run: node --experimental-strip-types scripts/test-geluidsbewerker.mjs
+
       - name: Offline scan unit tests
         run: node scripts/test-offline-scan.mjs
 

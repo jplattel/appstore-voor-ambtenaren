@@ -1,0 +1,9 @@
+{
+  "title": "Geluidsbewerker",
+  "description": "Knip en bewerk geluid in je browser: selecteer een stuk, pas volume of fade toe en sla op als WAV.",
+  "version": "1.0.0",
+  "tags": [
+    "Audio",
+    "Muziek"
+  ]
+}
