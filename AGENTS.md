@@ -1,6 +1,6 @@
 # App store
 
-Each folder in `apps/<slug>/` builds to one self-contained `dist/apps/<slug>.html`. That file runs from `file://` with no sibling files. `dist/index.html` is the store: an app list, an about tab, open, and download.
+Each folder in `apps/<slug>/` builds to one self-contained `dist/apps/<slug>.html`. That file runs from `file://` with no sibling files. `dist/index.html` is the store: an app list, an about tab, and open. Download buttons are temporarily removed from the store.
 
 When someone asks to add an app, run `npm run create-app -- <slug>` and follow `.cursor/skills/create-app/SKILL.md`.
 

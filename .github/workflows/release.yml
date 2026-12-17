@@ -1,5 +1,6 @@
-# A tag such as v1.0.0 publishes dist/store.zip as a GitHub Release, but only
-# when that tag points at a commit that is on main.
+# A tag such as v1.0.0 checks that the tag points at a commit that is on main.
+# The upload of dist/store.zip as a GitHub Release is temporarily commented
+# out because downloads are removed from the store for now.
 #
 # A tag is not tied to a branch in git: anyone can tag a commit on a work
 # branch. The check below refuses such a tag, so a release always describes what
@@ -54,17 +55,19 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
 
-      - name: Publish GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Running the same tag twice is harmless: the existing release gets
-          # the new zip, so a failed build can be retried.
-          if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" dist/store.zip --clobber
-            gh release edit "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}"
-          else
-            gh release create "${GITHUB_REF_NAME}" dist/store.zip \
-              --title "${GITHUB_REF_NAME}" \
-              --generate-notes
-          fi
+      # Downloads are temporarily removed from the store: the release zip is
+      # not published for now. Uncomment this step to publish it again.
+      # - name: Publish GitHub release
+      #   env:
+      #     GH_TOKEN: ${{ github.token }}
+      #   run: |
+      #     # Running the same tag twice is harmless: the existing release gets
+      #     # the new zip, so a failed build can be retried.
+      #     if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
+      #       gh release upload "${GITHUB_REF_NAME}" dist/store.zip --clobber
+      #       gh release edit "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}"
+      #     else
+      #       gh release create "${GITHUB_REF_NAME}" dist/store.zip \
+      #         --title "${GITHUB_REF_NAME}" \
+      #         --generate-notes
+      #     fi

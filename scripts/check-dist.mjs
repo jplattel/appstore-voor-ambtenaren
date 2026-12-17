@@ -214,12 +214,6 @@ async function checkStoreZip(root, apps, failures) {
     failures.push('dist/index.html is missing')
     return
   }
-  const indexText = index.toString('utf8')
-  if (!indexText.includes('./store.zip')) failures.push('dist/index.html does not link to store.zip')
-  if (!indexText.includes('store-pick')) {
-    failures.push('dist/index.html cannot limit a downloaded zip to chosen apps')
-  }
-
   const zip = await JSZip.loadAsync(bytes)
   const expected = new Map([['index.html', index]])
   for (const app of apps) {
