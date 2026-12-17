@@ -5,13 +5,11 @@ export function ZwartHelp() {
     <>
       <section class="panel">
         <p>
-          Namen, e-mailadressen, telefoonnummers, BSN’s en rekeningnummers worden op dit apparaat vervangen door zwarte balken. Er wordt niets verstuurd.
+          Namen, e-mailadressen, telefoonnummers, BSN’s en rekeningnummers in een tekst worden op dit apparaat vervangen door zwarte balken. Er wordt niets verstuurd.
         </p>
         <ol>
-          <li>Plak tekst, of kies een PDF of Word-bestand (.docx). Dat is stap 1.</li>
           <li>
-            Komt het bestand uit een andere app, zoals PDF bewerken of Documenten omzetten, dan staat het hier al in.
-            Je hoeft dan alleen nog te lakken.
+            Plak tekst in het vak, of kies een tekstbestand (.txt of .md). Dat is stap 1.
           </li>
           <li>
             Kies Automatisch persoonlijke gegevens zwart lakken. Selecteer in het vak een extra stuk en kies Lak
@@ -23,7 +21,7 @@ export function ZwartHelp() {
             blijven staan; het resultaat past zich meteen aan.
           </li>
           <li>
-            Controleer het tekstvoorbeeld en kopieer het of exporteer het bestand. De app controleert het exportbestand opnieuw voordat downloaden mogelijk is.
+            Controleer het tekstvoorbeeld en kopieer het of sla het op als tekstbestand.
           </li>
         </ol>
       </section>
@@ -134,15 +132,9 @@ export function ZwartHelp() {
       </section>
       <section class="panel">
         <p>
-          <strong>Word.</strong> In <code>brief.docx</code> staat dezelfde zin. Opslaan vervangt de geselecteerde tekst door balken en controleert de Word-onderdelen op resten van die tekst. Bij onzekere linkdoelen, velden of ingesloten gegevens stopt de export. Bestanden met afbeeldingen, macro’s of andere niet-controleerbare onderdelen worden niet opgeslagen.
-        </p>
-        <ExampleButton id="docx">Klik hier voor een Word-voorbeeld</ExampleButton>
-        <p>
-          <strong>PDF.</strong> In <code>brief.pdf</code> staat dezelfde zin. Pagina’s zonder balk worden ongewijzigd overgenomen, met hun eigen tekst, links en opmaak. Op een pagina met een balk verdwijnen alleen de geselecteerde tekens uit het bestand: de rest van de tekstlaag blijft origineel en doorzoekbaar, en de balk is een zwart vlak. Kan de app de plaats van de tekens niet zeker vaststellen (bijvoorbeeld bij tekst in een vorm, een Type3-lettertype of een lettertype zonder breedtes), dan wordt die pagina een afbeelding met een onzichtbare tekstlaag. De app stopt wanneer de geselecteerde tekens niet eenduidig overeenkomen met de getekende tekens. Bekijk de gelakte pagina’s vóór het downloaden. Tekst op afbeeldingen wordt niet herkend.
-        </p>
-        <ExampleButton id="pdf">Klik hier voor een PDF-voorbeeld</ExampleButton>
-        <p>
-          De eerste keer duurt het laden van het model even, en bij een lang document duurt het nalopen langer: het vak erboven zegt welk deel klaar is. Een scan of foto van een pagina wordt niet gelezen. De herkenning en exportcontrole zijn hulpmiddelen. Controleer ook niet-gelakte pagina’s, afbeeldingen en informatie die niet in de tekstselectie staat, voordat je het bestand deelt.
+          De eerste keer duurt het laden van het model even, en bij een lang document duurt het nalopen langer: het vak
+          erboven zegt welk deel klaar is. De herkenning is een hulpmiddel. Controleer altijd zelf of alles wat weg
+          moet, ook echt weg is voordat je de tekst deelt.
         </p>
       </section>
       <p class="warning">
