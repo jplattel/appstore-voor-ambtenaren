@@ -260,8 +260,7 @@ export function App() {
   }
 
   /* De kaart onderaan geeft het bestand dat je nu bewerkt door, zonder eerst op
-     te slaan. Zwart lakken haalt namen en nummers eruit; Tekstniveau checken
-     kijkt hoe eenvoudig de tekst leest. */
+     te slaan. Tekstniveau checken kijkt hoe eenvoudig de tekst leest. */
   useHandoff({
     ready: path !== null && !busy,
     hint: 'Open eerst een Markdown-bestand.',

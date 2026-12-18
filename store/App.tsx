@@ -240,10 +240,10 @@ export function App() {
           zonder garantie op veiligheid of werking.
         </p>
         <p class="status error" role="note">
-          <strong>Let op: oude PDF's van Zwart lakken.</strong> De PDF-lakfunctie van eerdere versies van Zwart lakken
-          bleek niet veilig: de oorspronkelijke tekst kan nog in het gelakte PDF-bestand zitten. Verwijder PDF's die je
-          met een eerdere versie van Zwart lakken hebt gelakt, deel ze niet, en verwijder een oude download van de app.
-          De nieuwste versie van Zwart lakken verwerkt geen PDF- of Word-bestanden meer.
+          <strong>Let op: oude PDF's van Zwart lakken.</strong> De app Zwart lakken is uit de winkel gehaald. De
+          PDF-lakfunctie van eerdere versies bleek niet veilig: de oorspronkelijke tekst kan nog in het gelakte
+          PDF-bestand zitten. Verwijder PDF's die je met een eerdere versie van Zwart lakken hebt gelakt, deel ze niet,
+          en verwijder een oude download van de app.
         </p>
         <div class="tabs" role="tablist" aria-label={site.name}>
           {tabs.map((item) => (

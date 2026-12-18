@@ -1,7 +1,7 @@
 // Bumps the version in apps/<slug>/app.json.
 //
 //   npm run bump -- --patch --all
-//   npm run bump -- --minor qr-code zwart-lakken
+//   npm run bump -- --minor qr-code edit-image
 //
 // A change to shared code such as src/base.css lands in every built app, so
 // those changes need every version to move. Doing that by hand in 23 files is

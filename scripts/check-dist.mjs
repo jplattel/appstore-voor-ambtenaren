@@ -9,12 +9,12 @@ import { CONTENT_POLICY, STORE_CONTENT_POLICY } from './policy.mjs'
 
 const sizeWarning = 5_000_000
 
-/* Twee apps zetten `fetch` tijdelijk om naar een antwoord uit hun eigen
-   geheugen, zodat een ingebakken wasm- of modelbestand niet van een server
-   hoeft te komen. Dat is geen netwerkverkeer; de shim geeft alleen `embedded:`
-   terug en geeft de echte fetch door voor al het andere. De browsercontrole
-   na de build ziet of er in de praktijk niets naar buiten gaat. */
-const localFetchShims = new Set(['apps/verberg-gegevens/model.ts', 'apps/remove-background/remove.ts'])
+/* Een app zet `fetch` tijdelijk om naar een antwoord uit zijn eigen geheugen,
+   zodat een ingebakken wasm- of modelbestand niet van een server hoeft te
+   komen. Dat is geen netwerkverkeer; de shim geeft alleen `embedded:` terug en
+   geeft de echte fetch door voor al het andere. De browsercontrole na de build
+   ziet of er in de praktijk niets naar buiten gaat. */
+const localFetchShims = new Set(['apps/remove-background/remove.ts'])
 
 export async function checkDist(root) {
   const site = readSite(root)

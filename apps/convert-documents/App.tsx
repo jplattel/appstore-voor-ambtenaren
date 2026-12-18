@@ -179,16 +179,15 @@ export function App() {
     setNotice(null)
   }
 
-  /* De kaart onderaan geeft de omgezette bestanden door. PDF bewerken werkt
-     verder aan de pagina's; Zwart lakken haalt de persoonsgegevens eruit
-     voordat het bestand ergens heen gaat. */
+  /* De kaart onderaan geeft de omgezette PDF's door aan PDF bewerken, dat
+     verder aan de pagina's werkt. */
   useHandoff({
     ready: result !== null && result.items.length > 0 && !busy,
     hint: 'Zet eerst een document om.',
-    send: (to) => {
+    send: () => {
       const items = result?.items ?? []
       const files = items
-        .filter((item) => (to === 'edit-pdf' ? item.format.id === 'pdf' : item.format.id !== 'html'))
+        .filter((item) => item.format.id === 'pdf')
         .map((item) => new File([item.blob], item.name, { type: item.format.mime }))
       return files.length > 0 ? files : null
     },
