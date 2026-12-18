@@ -4,7 +4,6 @@ import {
   Sidebar,
   SidebarSection,
   Status,
-  useHandoff,
   type Notice,
 } from '@shared/_components'
 import { setExampleFiller } from '@shared/exampleFill'
@@ -169,17 +168,6 @@ export function App() {
     downloadBlob(new Blob([selectedMessage.markdown], { type: 'text/markdown;charset=utf-8' }), name)
     setNotice({ kind: 'success', text: `${name} opgeslagen.` })
   }
-
-  /* De kaart onderaan geeft het gekozen bericht aan Zwart lakken, zonder eerst
-     op te slaan. In een mail staan vaak namen, adressen en nummers. */
-  useHandoff({
-    ready: selectedMessage !== null && !busy,
-    hint: 'Kies eerst een bericht.',
-    send: () =>
-      selectedMessage
-        ? [new File([selectedMessage.markdown], names[selected], { type: 'text/markdown;charset=utf-8' })]
-        : null,
-  })
 
   function clear() {
     if (busyRef.current) return

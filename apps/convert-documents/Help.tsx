@@ -29,8 +29,7 @@ export function DocumentHelp() {
         </p>
         <p class="meta">
           Is de uitvoer een PDF, dan staat er bij het resultaat ook Naar PDF bewerken. Daarmee open je PDF bewerken en
-          gaat het PDF meteen mee, om pagina's te draaien, te splitsen of samen te voegen. Bij PDF, Word, Markdown en
-          TXT staat ook Zwart lakken: dan gaat het bestand naar Zwart lakken, dat namen en nummers eruit haalt.
+          gaat het PDF meteen mee, om pagina's te draaien, te splitsen of samen te voegen.
         </p>
       </section>
       {groups.flatMap((group) =>

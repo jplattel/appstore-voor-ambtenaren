@@ -1,7 +1,7 @@
 {
   "title": "Presentatie maken",
   "description": "Schrijf een presentatie in Markdown, bekijk de dia's met foto's en bewaar ze als PowerPoint, PDF of Marp/OCIDEck-bestand.",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "contributors": ["Joost Plattel"],
   "tags": ["Document", "Tekst"]
 }

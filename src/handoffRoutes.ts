@@ -41,13 +41,7 @@ export const handoffRoutes: HandoffRoute[] = [
   { from: 'qr-code', to: 'edit-pdf', label: 'Naar PDF' },
   { from: 'mbox-statistieken', to: 'edit-pdf', label: 'Naar PDF' },
 
-  // Een bericht uit een mbox-bestand gaat naar Zwart lakken voordat het
-  // ergens heen gaat: in een mail staan vaak namen en nummers.
-  { from: 'mbox-naar-markdown', to: 'zwart-lakken', label: 'Zwart lakken' },
-
-  // Een stuk uit de Markdown-bewerker gaat op dezelfde manier eerst langs Zwart
-  // lakken. Dezelfde tekst kan ook naar de leesbaarheidscheck.
-  { from: 'markdown', to: 'zwart-lakken', label: 'Zwart lakken' },
+  // Een stuk uit de Markdown-bewerker gaat naar de leesbaarheidscheck.
   { from: 'markdown', to: 'tekst-niveau-checken', label: 'Taalniveau checken' },
 
   // Een lijst met paden uit een map gaat naar CSV bekijken, om te filteren en
@@ -56,8 +50,7 @@ export const handoffRoutes: HandoffRoute[] = [
   { from: 'dubbele-bestanden', to: 'view-csv', label: 'Naar CSV bekijken' },
 
   // Een selectie uit een CSV wordt een tabel: als PDF voor de druk, of als
-  // platte tekst om elders te lezen of te lakken.
+  // platte tekst om elders te lezen.
   { from: 'view-csv', to: 'edit-pdf', label: 'Naar PDF bewerken' },
   { from: 'view-csv', to: 'tekst-niveau-checken', label: 'Taalniveau checken' },
-  { from: 'view-csv', to: 'zwart-lakken', label: 'Zwart lakken' },
 ]

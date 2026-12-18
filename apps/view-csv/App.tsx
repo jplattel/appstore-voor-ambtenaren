@@ -409,7 +409,7 @@ export function App() {
   const saving = busy || pdfBusy
 
   /* De kaart onderaan geeft de selectie door: als PDF aan PDF bewerken, of als
-     platte tekst aan de leesbaarheidscheck en aan Zwart lakken. */
+     platte tekst aan de leesbaarheidscheck. */
   useHandoff({
     ready: canExport && !saving,
     hint: 'Kies eerst een of meer rijen.',

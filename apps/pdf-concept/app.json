@@ -1,7 +1,7 @@
 {
   "title": "PDF als concept",
   "description": "Zet een watermerk zoals Concept of Vertrouwelijk schuin over elke pagina.",
-  "version": "1.5.5",
+  "version": "1.5.6",
   "contributors": ["Joost Plattel"],
   "tags": ["Document"]
 }
